@@ -107,5 +107,6 @@ func parseGrokUsageOutput(text string) []harnesses.QuotaWindow {
 	} else if dialogResets != "" {
 		window.ResetsAt = dialogResets
 	}
+	window.ResetsAtUnix = harnesses.ParseAbsoluteResetUnix(window.ResetsAt)
 	return []harnesses.QuotaWindow{window}
 }

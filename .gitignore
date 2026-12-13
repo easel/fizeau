@@ -12,6 +12,7 @@
 # Session logs
 .agent/sessions/
 .agent/route-state-*.counter
+.fizeau/sessions/
 
 # IDE
 .idea/
@@ -37,6 +38,7 @@ website/resources/
 .ddx/run-state.json
 .ddx/run-state/
 .ddx/executions/
+.ddx/attachments/
 .ddx/harness-sessions/
 .ddx/.execute-bead-wt-agent-*/
 .ddx/workers/

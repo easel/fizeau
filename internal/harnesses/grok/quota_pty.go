@@ -155,14 +155,18 @@ func grokQuotaOutputComplete(text string) bool {
 func quotaRecord(windows []harnesses.QuotaWindow) cassette.QuotaRecord {
 	records := make([]map[string]any, 0, len(windows))
 	for _, window := range windows {
-		records = append(records, map[string]any{
+		rec := map[string]any{
 			"name":           window.Name,
 			"limit_id":       window.LimitID,
 			"window_minutes": window.WindowMinutes,
 			"used_percent":   window.UsedPercent,
 			"resets_at":      window.ResetsAt,
 			"state":          window.State,
-		})
+		}
+		if window.ResetsAtUnix > 0 {
+			rec["resets_at_unix"] = window.ResetsAtUnix
+		}
+		records = append(records, rec)
 	}
 	metadata := map[string]any{}
 	var accountClass string

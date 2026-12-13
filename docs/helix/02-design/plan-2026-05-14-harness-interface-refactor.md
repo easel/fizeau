@@ -1,7 +1,7 @@
 # Implementation Plan: Universal Harness Interface Refactor
 
 **Date**: 2026-05-14
-**Status**: DRAFT
+**Status**: Complete (implementation reference)
 **Governs**: [ADR-014](./adr/ADR-014-universal-harness-interface.md), [CONTRACT-004](./contracts/CONTRACT-004-harness-implementation.md)
 **Supersedes scope of**: ADR-013 (withdrawn pending this refactor)
 **Rough size**: 12 numbered steps totaling ~20–25 PRs over 6–10 weeks for one engineer serialized (less with parallelism across the per-harness migrations after Step 4 lands); Steps 5/6/7 each land as 4–6 sub-PRs

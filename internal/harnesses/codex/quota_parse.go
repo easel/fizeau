@@ -22,7 +22,19 @@ var (
 	// "GPT-5.3-Codex-Spark limit:" with no percentage on the header line.
 	codexLimitRowPattern    = regexp.MustCompile(`(?i)^\s*(5h|weekly)\s+limit:.*?\b(\d{1,3})%\s+(?:left|remaining)\b`)
 	codexLimitHeaderPattern = regexp.MustCompile(`(?i)^\s*\S.*\blimit:\s*$`)
+	codexParenResetPattern  = regexp.MustCompile(`(?i)\(\s*resets?:?\s*([^)\r\n]+)\)`)
+	codexInlineResetPattern = regexp.MustCompile(`(?i)\bresets?:?\s*([^\r\n·•]+)`)
 )
+
+func extractCodexResetsText(line string) string {
+	if match := codexParenResetPattern.FindStringSubmatch(line); match != nil {
+		return strings.TrimSpace(match[1])
+	}
+	if match := codexInlineResetPattern.FindStringSubmatch(line); match != nil {
+		return strings.TrimRight(strings.TrimSpace(match[1]), ".")
+	}
+	return ""
+}
 
 // parseCodexLimitRows parses the labelled-row /status layout. Rows before any
 // per-model header describe the account's primary limits and are preferred;
@@ -43,9 +55,13 @@ func parseCodexLimitRows(lines []string) []harnesses.QuotaWindow {
 				continue
 			}
 			used := 100 - percentLeft
+			resetsAt := extractCodexResetsText(line)
 			window := harnesses.QuotaWindow{
-				LimitID: "codex", UsedPercent: float64(used),
-				State: harnesses.QuotaStateFromUsedPercent(used),
+				LimitID:      "codex",
+				UsedPercent:  float64(used),
+				ResetsAt:     resetsAt,
+				ResetsAtUnix: harnesses.ParseAbsoluteResetUnix(resetsAt),
+				State:        harnesses.QuotaStateFromUsedPercent(used),
 			}
 			if strings.EqualFold(match[1], "5h") {
 				window.Name, window.WindowMinutes = "5h", 300
@@ -85,9 +101,12 @@ func parseCodexStatusOutput(text string) []harnesses.QuotaWindow {
 				continue
 			}
 			usedPercent := 100 - percentLeft
+			resetsAt := extractCodexResetsText(line)
 			windows = append(windows, harnesses.QuotaWindow{
 				Name: "5h", LimitID: "codex", WindowMinutes: 300,
-				UsedPercent: float64(usedPercent), State: harnesses.QuotaStateFromUsedPercent(usedPercent),
+				UsedPercent: float64(usedPercent), ResetsAt: resetsAt,
+				ResetsAtUnix: harnesses.ParseAbsoluteResetUnix(resetsAt),
+				State:        harnesses.QuotaStateFromUsedPercent(usedPercent),
 			})
 			break
 		}
@@ -103,9 +122,12 @@ func parseCodexStatusOutput(text string) []harnesses.QuotaWindow {
 			if strings.TrimSpace(match[1]) != "" {
 				statePercent++
 			}
+			resetsAt := extractCodexResetsText(line)
 			windows = append(windows, harnesses.QuotaWindow{
 				Name: "7d", LimitID: "codex", WindowMinutes: 10080,
-				UsedPercent: float64(usedFloor), State: harnesses.QuotaStateFromUsedPercent(statePercent),
+				UsedPercent: float64(usedFloor), ResetsAt: resetsAt,
+				ResetsAtUnix: harnesses.ParseAbsoluteResetUnix(resetsAt),
+				State:        harnesses.QuotaStateFromUsedPercent(statePercent),
 			})
 			break
 		}

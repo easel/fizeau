@@ -11,6 +11,7 @@ import (
 )
 
 func TestReadGeminiQuotaViaPTY_CapturesTierUsage(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-backed PTY probes require Unix PTY support")
 	}
@@ -18,21 +19,20 @@ func TestReadGeminiQuotaViaPTY_CapturesTierUsage(t *testing.T) {
 	script := filepath.Join(dir, "fake-gemini")
 	// Emits a ready prompt, reads the slash-command, then prints a
 	// fixture resembling Gemini CLI 0.38.2 /model manage output one tier
-	// at a time. The sleeps force the probe to tolerate incremental PTY
+	// at a time. The short sleeps force the probe to tolerate incremental PTY
 	// rendering instead of assuming the first parsed row is the final
-	// screen. The final sleep keeps the script alive long enough for the
-	// probe to harvest the screen before we send SIGTERM via the probe's
-	// stop path.
+	// screen. The final exec sleep keeps the script alive long enough for the
+	// probe to harvest the screen while exiting immediately on SIGTERM.
 	body := `#!/bin/sh
 printf 'Gemini CLI 0.38.2\r\n> '
 IFS= read line
 printf 'Model management\r\n\r\n'
 printf '  Flash         4%% used      Resets 9:13 PM (23h 46m)\r\n'
-sleep 0.1
+sleep 0.02
 printf '  Flash Lite    0%% used      Resets 9:27 PM (24h)\r\n'
-sleep 0.1
+sleep 0.02
 printf '  Pro         100%% used\r\n\r\n'
-sleep 2
+exec sleep 2
 `
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
 		t.Fatalf("write script: %v", err)
@@ -79,6 +79,7 @@ sleep 2
 }
 
 func TestReadGeminiQuotaFromCassette_RoundTrip(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-backed PTY probes require Unix PTY support")
 	}
@@ -88,10 +89,11 @@ func TestReadGeminiQuotaFromCassette_RoundTrip(t *testing.T) {
 printf '> '
 IFS= read line
 cat <<'EOF'
-  Flash    4% used      Resets 9:13 PM
-  Pro    100% used
+  Flash       4% used      Resets 9:13 PM
+  Flash Lite  0% used      Resets 9:27 PM
+  Pro       100% used
 EOF
-sleep 2
+exec sleep 2
 `
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
 		t.Fatalf("write: %v", err)
@@ -104,7 +106,7 @@ sleep 2
 	if err != nil {
 		t.Fatalf("ReadGeminiQuotaFromCassette: %v", err)
 	}
-	if len(windows) != 2 {
+	if len(windows) != 3 {
 		t.Fatalf("cassette replay lost a tier: %#v", windows)
 	}
 }

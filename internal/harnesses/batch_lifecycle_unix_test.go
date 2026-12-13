@@ -55,6 +55,7 @@ func TestUnixBoundBatchRunnersIgnoreAmbientBinaryResolution(t *testing.T) {
 	}
 	for name, factory := range factories {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
 			dir := t.TempDir()
 			guestRoot := filepath.Join(dir, "guest")
 			if err := os.MkdirAll(filepath.Join(guestRoot, "bin"), 0o700); err != nil {
@@ -135,6 +136,7 @@ func TestUnixBatchLifecycleAppliesToEveryBatchRunner(t *testing.T) {
 
 	for _, name := range wantHarnesses {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
 			dir := t.TempDir()
 			fixture := writeBatchFixture(t, dir)
 			ctx, cancel := context.WithCancel(context.Background())

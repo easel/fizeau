@@ -97,6 +97,7 @@ func ParseClaudeUsageOutput(text string) ([]harnesses.QuotaWindow, *harnesses.Ac
 			WindowMinutes: sec.WindowMins,
 			UsedPercent:   usedPct,
 			ResetsAt:      resetsAt,
+			ResetsAtUnix:  harnesses.ParseAbsoluteResetUnix(resetsAt),
 			State:         harnesses.QuotaStateFromUsedPercent(int(math.Ceil(usedPct))),
 		})
 	}

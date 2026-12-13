@@ -46,6 +46,7 @@ func TestParseClaudeUsageOutput_AllSections(t *testing.T) {
 	assert.Equal(t, "ok", sess.State)
 	assert.Contains(t, sess.ResetsAt, "4pm")
 	assert.Contains(t, sess.ResetsAt, "America/New_York")
+	assert.Zero(t, sess.ResetsAtUnix)
 
 	weeklyAll := windows[1]
 	assert.Equal(t, "Current week (all models)", weeklyAll.Name)
@@ -54,12 +55,14 @@ func TestParseClaudeUsageOutput_AllSections(t *testing.T) {
 	assert.Equal(t, 0.0, weeklyAll.UsedPercent)
 	assert.Equal(t, "ok", weeklyAll.State)
 	assert.Contains(t, weeklyAll.ResetsAt, "Apr 19")
+	assert.Zero(t, weeklyAll.ResetsAtUnix)
 
 	weeklySonnet := windows[2]
 	assert.Equal(t, "Current week (Sonnet only)", weeklySonnet.Name)
 	assert.Equal(t, "weekly-sonnet", weeklySonnet.LimitID)
 	assert.Equal(t, 1.0, weeklySonnet.UsedPercent)
 	assert.Equal(t, "ok", weeklySonnet.State)
+	assert.Zero(t, weeklySonnet.ResetsAtUnix)
 
 	extra := windows[3]
 	assert.Equal(t, "Extra usage", extra.Name)
@@ -68,6 +71,7 @@ func TestParseClaudeUsageOutput_AllSections(t *testing.T) {
 	assert.Equal(t, 100.0, extra.UsedPercent)
 	assert.Equal(t, "blocked", extra.State)
 	assert.Contains(t, extra.ResetsAt, "May 1")
+	assert.Zero(t, extra.ResetsAtUnix)
 }
 
 func TestParseClaudeUsageOutput_PlanTypeVariants(t *testing.T) {
@@ -164,4 +168,27 @@ func TestExtractResetsText(t *testing.T) {
 	for _, tc := range cases {
 		assert.Equal(t, tc.want, extractResetsText(tc.input), "input: %q", tc.input)
 	}
+}
+
+func TestParseClaudeUsageOutput_AbsoluteResetTimestamps(t *testing.T) {
+	text := `Sonnet 4.6 · Claude Max
+Current session
+12% used
+Resets 2026-05-14T22:00:00Z
+
+Current week (all models)
+30% used
+Resets 1779210000
+
+Current week (Sonnet only)
+5% used
+Resets in 3 hours
+`
+	windows, acct := parseClaudeUsageOutput(text)
+	require.NotNil(t, acct)
+	require.Len(t, windows, 3)
+
+	assert.Equal(t, int64(1778796000), windows[0].ResetsAtUnix)
+	assert.Equal(t, int64(1779210000), windows[1].ResetsAtUnix)
+	assert.Zero(t, windows[2].ResetsAtUnix)
 }

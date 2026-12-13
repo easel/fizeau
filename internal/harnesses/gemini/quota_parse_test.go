@@ -37,6 +37,9 @@ func TestParseGeminiModelManage_CapturesAllThreeTiers(t *testing.T) {
 	if !strings.Contains(flash.ResetsAt, "9:13 PM") {
 		t.Fatalf("flash reset text should include reset time: %q", flash.ResetsAt)
 	}
+	if flash.ResetsAtUnix != 0 {
+		t.Fatalf("relative flash reset should leave ResetsAtUnix empty, got %d", flash.ResetsAtUnix)
+	}
 
 	lite := FindGeminiQuotaWindow(windows, "gemini-flash-lite")
 	if lite == nil {
@@ -50,6 +53,9 @@ func TestParseGeminiModelManage_CapturesAllThreeTiers(t *testing.T) {
 	}
 	if !strings.Contains(lite.ResetsAt, "9:27 PM") {
 		t.Fatalf("flash-lite reset text should include reset time: %q", lite.ResetsAt)
+	}
+	if lite.ResetsAtUnix != 0 {
+		t.Fatalf("relative flash-lite reset should leave ResetsAtUnix empty, got %d", lite.ResetsAtUnix)
 	}
 
 	pro := FindGeminiQuotaWindow(windows, "gemini-pro")
@@ -126,5 +132,26 @@ func TestTierLimitIDForModel(t *testing.T) {
 	}
 	if _, ok := TierLimitIDForModel("claude-sonnet-4-6"); ok {
 		t.Fatal("non-gemini model must not map to a gemini tier")
+	}
+}
+
+func TestParseGeminiModelManage_AbsoluteResetTimestamps(t *testing.T) {
+	text := `Model management
+  Flash         4% used      Resets 2026-05-14T22:00:00Z
+  Flash Lite    0% used      Resets 1779210000
+  Pro          50% used      Resets in 2 hours
+`
+	windows := ParseGeminiModelManage(text)
+	if len(windows) != 3 {
+		t.Fatalf("want 3 windows, got %d", len(windows))
+	}
+	if got := FindGeminiQuotaWindow(windows, "gemini-flash").ResetsAtUnix; got != 1778796000 {
+		t.Errorf("flash ResetsAtUnix = %d, want 1778796000", got)
+	}
+	if got := FindGeminiQuotaWindow(windows, "gemini-flash-lite").ResetsAtUnix; got != 1779210000 {
+		t.Errorf("flash-lite ResetsAtUnix = %d, want 1779210000", got)
+	}
+	if got := FindGeminiQuotaWindow(windows, "gemini-pro").ResetsAtUnix; got != 0 {
+		t.Errorf("pro relative ResetsAtUnix = %d, want 0", got)
 	}
 }
