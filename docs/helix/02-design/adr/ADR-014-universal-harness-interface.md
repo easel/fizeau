@@ -236,7 +236,7 @@ Out of scope:
 | `go vet` (or the project's lint pass) reports zero external imports of per-harness symbols beyond the documented runner constructor seam | New external import lands without an ADR amendment |
 | Pre/post refactor JSON fixtures for `HarnessInfo`, `ProviderInfo`, `QuotaState`, `AccountStatus` are byte-equal | A diff appears in any of those fixtures |
 | Per-harness `*QuotaSnapshot` types are lowercase | A public uppercase snapshot type re-appears |
-| `service_subscription_quota.go`, `service_providers.go`, `service.go`, `service_models.go`, `internal/runtimesignals/collect.go` import only `internal/harnesses` (the parent package), not any `internal/harnesses/<name>` | A `<name>harness` import re-appears outside the dispatcher |
+| `internal/quota/`, `internal/serviceimpl/`, `service_providers.go`, `service.go`, `service_models.go`, `internal/runtimesignals/collect.go` import only `internal/harnesses` (the parent package), not any `internal/harnesses/<name>` | A `<name>harness` import re-appears outside `internal/harnesses/` |
 | `claude-tui` re-proposal cites CONTRACT-004 AND empirical evidence that PTY-driven Claude lands on subscription quota while `claude --print` lands on per-token API pricing | A re-proposal lands without citing the contract, or without the billing-observation evidence |
 
 ## Concern Impact

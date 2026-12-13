@@ -1,21 +1,29 @@
 # Beads for FEAT-007: Self-Update and Installer
+#
+# Reconciled with docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md:
+# all five FEAT-007 work items are implemented under the fiz CLI (agentcli/update.go,
+# agentcli/update_test.go, agentcli/version_test.go, install.sh,
+# tests/install_sh_acceptance.sh) and verified by closed tracker beads
+# (fizeau-e0dabfc9, agent-1293d0e9, agent-c71a3e32, agent-cc27db18, agent-e3d3f675).
 
 beads:
   - id: BEAD-FEAT-007-01
+    status: closed
     title: "Add version command with update availability check"
     spec_ref: docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md
     acceptance_criteria:
-      - "ddx-agent version shows current version (e.g., v0.0.8)"
+      - "fiz version shows current version (e.g., v0.0.8)"
       - "If outdated, shows 'update available: vX.Y.Z'"
       - "If up-to-date, shows '(latest)'"
       - "Version check completes in < 3 seconds"
     depends_on: []
 
   - id: BEAD-FEAT-007-02
-    title: "Implement ddx-agent update command with safe binary replacement"
+    status: closed
+    title: "Implement fiz update command with safe binary replacement"
     spec_ref: docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md
     acceptance_criteria:
-      - "ddx-agent update checks for latest release via GitHub API"
+      - "fiz update checks for latest release via GitHub API"
       - "Shows version comparison and changelog summary"
       - "Prompts user before downloading (y/N)"
       - "Downloads to temp location, verifies, then atomically replaces"
@@ -25,27 +33,30 @@ beads:
       - BEAD-FEAT-007-01
 
   - id: BEAD-FEAT-007-03
+    status: closed
     title: "Add --check-only flag for scripting support"
     spec_ref: docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md
     acceptance_criteria:
-      - "ddx-agent update --check-only compares versions without downloading"
+      - "fiz update --check-only compares versions without downloading"
       - "Exit code 0 if up-to-date, exit code 1 if outdated"
       - "Prints version comparison to stdout for scripting"
     depends_on:
       - BEAD-FEAT-007-02
 
   - id: BEAD-FEAT-007-04
+    status: closed
     title: "Enhance install.sh with colored output and PATH configuration"
     spec_ref: docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md
     acceptance_criteria:
       - "Colored output (blue info, green success, yellow warning, red error)"
       - "Prerequisites checking (curl/wget availability)"
       - "PATH configuration in .bashrc, .zshrc, or config.fish"
-      - "Installation verification with agent --version test"
+      - "Installation verification with fiz --version test"
       - "Getting started guide with quick commands"
     depends_on: []
 
   - id: BEAD-FEAT-007-05
+    status: closed
     title: "Add unit tests for version comparison and update logic"
     spec_ref: docs/helix/01-frame/features/FEAT-007-self-update-and-installer.md
     acceptance_criteria:

@@ -1,5 +1,8 @@
 # Beads for the universal harness interface refactor.
 #
+# Status: All 27 beads below were imported into .ddx/beads.jsonl and closed.
+# Each entry records its reconciled status and tracked_id in .ddx/beads.jsonl.
+#
 # Governing specs:
 #   - docs/helix/02-design/adr/ADR-014-universal-harness-interface.md
 #   - docs/helix/02-design/contracts/CONTRACT-004-harness-implementation.md
@@ -15,6 +18,8 @@ beads:
   # ----- Phase 0: Baseline and contract scaffolding -----
 
   - id: BEAD-HARNESS-IF-00
+    status: closed
+    tracked_id: fizeau-0a9f8d41
     title: "Pre-refactor baseline: pin CONTRACT-003 JSON fixtures and runtime baseline; grep cmd/ and root for hidden per-harness imports"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -25,6 +30,8 @@ beads:
     depends_on: []
 
   - id: BEAD-HARNESS-IF-01
+    status: closed
+    tracked_id: fizeau-85513b11
     title: "Add Harness sub-interfaces and universal types (CONTRACT-004 Step 1)"
     spec_ref: docs/helix/02-design/contracts/CONTRACT-004-harness-implementation.md
     acceptance_criteria:
@@ -36,6 +43,8 @@ beads:
       - BEAD-HARNESS-IF-00
 
   - id: BEAD-HARNESS-IF-02
+    status: closed
+    tracked_id: fizeau-5478a0db
     title: "Conformance suite and synthetic harness implementations"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -48,6 +57,8 @@ beads:
       - BEAD-HARNESS-IF-01
 
   - id: BEAD-HARNESS-IF-03
+    status: closed
+    tracked_id: fizeau-279414c7
     title: "CONTRACT-003 projection helpers (projectQuotaStatus, projectAccountSnapshot)"
     spec_ref: docs/helix/02-design/contracts/CONTRACT-004-harness-implementation.md
     acceptance_criteria:
@@ -59,6 +70,8 @@ beads:
       - BEAD-HARNESS-IF-02
 
   - id: BEAD-HARNESS-IF-04
+    status: closed
+    tracked_id: fizeau-59697e9d
     title: "Async refresh scheduler and harnessByName helper"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -76,6 +89,8 @@ beads:
   # ----- Phase 5: Claude migration sub-sequence (strictly ordered) -----
 
   - id: BEAD-HARNESS-IF-05A
+    status: closed
+    tracked_id: fizeau-82e822c4
     title: "claude.Runner: add CONTRACT-004 interface methods (additive; old surface still present)"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -89,6 +104,8 @@ beads:
       - BEAD-HARNESS-IF-04
 
   - id: BEAD-HARNESS-IF-05B
+    status: closed
+    tracked_id: fizeau-cf1611b7
     title: "Migrate service.go claude consumers to QuotaHarness/AccountHarness interface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -100,6 +117,8 @@ beads:
       - BEAD-HARNESS-IF-03
 
   - id: BEAD-HARNESS-IF-05C
+    status: closed
+    tracked_id: fizeau-c42f245d
     title: "Migrate service_providers.go claude consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -111,6 +130,8 @@ beads:
       - BEAD-HARNESS-IF-05B
 
   - id: BEAD-HARNESS-IF-05D
+    status: closed
+    tracked_id: fizeau-0ecd00bc
     title: "Migrate service_models.go and service_subscription_quota.go claude consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -122,6 +143,8 @@ beads:
       - BEAD-HARNESS-IF-05C
 
   - id: BEAD-HARNESS-IF-05E
+    status: closed
+    tracked_id: fizeau-4530e0be
     title: "Delete and unexport claude public surface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -136,6 +159,8 @@ beads:
       - BEAD-HARNESS-IF-05D
 
   - id: BEAD-HARNESS-IF-05F
+    status: closed
+    tracked_id: fizeau-6286e6cf
     title: "Migrate claude-related tests to interface mocks and fixture cache files"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -148,6 +173,8 @@ beads:
   # ----- Phase 6: Codex migration sub-sequence -----
 
   - id: BEAD-HARNESS-IF-06A
+    status: closed
+    tracked_id: fizeau-a12a7c53
     title: "codex.Runner: add CONTRACT-004 interface methods"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -160,6 +187,8 @@ beads:
       - BEAD-HARNESS-IF-04
 
   - id: BEAD-HARNESS-IF-06B
+    status: closed
+    tracked_id: fizeau-7de3eea4
     title: "Migrate service.go codex consumers to the interface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -170,6 +199,8 @@ beads:
       - BEAD-HARNESS-IF-03
 
   - id: BEAD-HARNESS-IF-06C
+    status: closed
+    tracked_id: fizeau-137948c4
     title: "Migrate service_providers.go codex consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -180,6 +211,8 @@ beads:
       - BEAD-HARNESS-IF-06B
 
   - id: BEAD-HARNESS-IF-06D
+    status: closed
+    tracked_id: fizeau-165025f3
     title: "Migrate service_models.go and service_subscription_quota.go codex consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -190,6 +223,8 @@ beads:
       - BEAD-HARNESS-IF-06C
 
   - id: BEAD-HARNESS-IF-06E
+    status: closed
+    tracked_id: fizeau-d8e2ae8f
     title: "Delete and unexport codex public surface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -205,6 +240,8 @@ beads:
       - BEAD-HARNESS-IF-06D
 
   - id: BEAD-HARNESS-IF-06F
+    status: closed
+    tracked_id: fizeau-c5e4f20a
     title: "Migrate codex-related tests to interface mocks"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -217,6 +254,8 @@ beads:
   # ----- Phase 7: Gemini migration sub-sequence -----
 
   - id: BEAD-HARNESS-IF-07A
+    status: closed
+    tracked_id: fizeau-c47606b1
     title: "gemini.Runner: add CONTRACT-004 interface methods (separate quota and account cadences)"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -229,6 +268,8 @@ beads:
       - BEAD-HARNESS-IF-04
 
   - id: BEAD-HARNESS-IF-07B
+    status: closed
+    tracked_id: fizeau-e15cce96
     title: "Migrate service.go gemini consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -239,6 +280,8 @@ beads:
       - BEAD-HARNESS-IF-03
 
   - id: BEAD-HARNESS-IF-07C
+    status: closed
+    tracked_id: fizeau-b7c81ecd
     title: "Migrate service_models.go and service_subscription_quota.go gemini consumers"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -249,6 +292,8 @@ beads:
       - BEAD-HARNESS-IF-07B
 
   - id: BEAD-HARNESS-IF-07D
+    status: closed
+    tracked_id: fizeau-994b6eb3
     title: "Delete and unexport gemini public surface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -262,6 +307,8 @@ beads:
       - BEAD-HARNESS-IF-07C
 
   - id: BEAD-HARNESS-IF-07E
+    status: closed
+    tracked_id: fizeau-1f53973b
     title: "Migrate gemini-related tests"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -273,6 +320,8 @@ beads:
   # ----- Phase 8: OpenCode and Pi (model discovery only) -----
 
   - id: BEAD-HARNESS-IF-08
+    status: closed
+    tracked_id: fizeau-7db237e8
     title: "Migrate opencode and pi to ModelDiscoveryHarness"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -289,6 +338,8 @@ beads:
   # ----- Phase 9: Runtime signals -----
 
   - id: BEAD-HARNESS-IF-09
+    status: closed
+    tracked_id: fizeau-e2819b1a
     title: "Migrate internal/runtimesignals/collect.go to QuotaHarness interface"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -304,6 +355,8 @@ beads:
   # ----- Phase 10: Lint rule -----
 
   - id: BEAD-HARNESS-IF-10
+    status: closed
+    tracked_id: fizeau-1e5bcee1
     title: "Lint rule: forbid external imports of per-harness packages outside execute_dispatch.go"
     spec_ref: docs/helix/02-design/adr/ADR-014-universal-harness-interface.md
     acceptance_criteria:
@@ -321,6 +374,8 @@ beads:
   # ----- Phase 11: Post-refactor verification -----
 
   - id: BEAD-HARNESS-IF-11
+    status: closed
+    tracked_id: fizeau-08e23fcd
     title: "Post-refactor structural diff and runtime regression check"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
@@ -335,6 +390,8 @@ beads:
   # ----- Phase 12: Documentation pass -----
 
   - id: BEAD-HARNESS-IF-12
+    status: closed
+    tracked_id: fizeau-3ff9878f
     title: "Documentation pass: PRD, CONTRACT-003 cross-ref, AGENTS.md, package-doc/method mirror verification"
     spec_ref: docs/helix/02-design/plan-2026-05-14-harness-interface-refactor.md
     acceptance_criteria:
