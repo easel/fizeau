@@ -204,13 +204,24 @@ func TestCLI_Import_DiffFlag(t *testing.T) {
 		"Expected pi-related output or stat error, got: %s", output)
 }
 
+func writeSessionLogFixture(t *testing.T, workDir, sessionID string) {
+	t.Helper()
+	sessionsDir := filepath.Join(workDir, ".fizeau", "sessions")
+	require.NoError(t, os.MkdirAll(sessionsDir, 0o755))
+	content := `{"ts":"2026-01-01T00:00:00Z","type":"session.start","data":{"session_id":"` + sessionID + `"}}` + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(sessionsDir, sessionID+".jsonl"), []byte(content), 0o600))
+}
+
 func TestCLI_Subcommands(t *testing.T) {
+	logWorkDir := t.TempDir()
+	writeSessionLogFixture(t, logWorkDir, "svc-fixture-subcommand")
+
 	tests := []struct {
 		name    string
 		args    []string
 		matches string
 	}{
-		{"log", []string{"log"}, "s"}, // session IDs start with s- or svc-
+		{"log", []string{"--work-dir", logWorkDir, "log"}, "svc-fixture-subcommand"},
 		{"replay", []string{"replay"}, "usage:"},
 		{"models", []string{"models"}, ""}, // may succeed or fail
 		{"check", []string{"check", "--work-dir", t.TempDir()}, "error"},
@@ -351,11 +362,12 @@ func TestCLI_Models_NoConfig(t *testing.T) {
 }
 
 func TestCLI_Log_NoArgs(t *testing.T) {
-	out, _ := runAgentCLI(t, "log")
-	output := string(out)
-	// May show sessions (start with s- or svc-) or fail
-	assert.True(t, strings.Contains(output, "s-") || strings.Contains(output, "svc-") || strings.Contains(output, "error"),
-		"Expected session list or error, got: %s", output)
+	workDir := t.TempDir()
+	writeSessionLogFixture(t, workDir, "svc-fixture-noargs")
+
+	out, err := runAgentCLI(t, "--work-dir", workDir, "log")
+	require.NoError(t, err, string(out))
+	assert.Contains(t, string(out), "svc-fixture-noargs")
 }
 
 func TestCLI_Replay_NoArgs(t *testing.T) {
