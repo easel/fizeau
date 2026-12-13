@@ -75,11 +75,12 @@ func ParseGeminiModelManage(text string) []harnesses.QuotaWindow {
 		}
 		seen[tier.LimitID] = true
 		windows = append(windows, harnesses.QuotaWindow{
-			Name:        tier.Label,
-			LimitID:     tier.LimitID,
-			UsedPercent: usedPct,
-			ResetsAt:    resetText,
-			State:       geminiQuotaState(usedPct),
+			Name:         tier.Label,
+			LimitID:      tier.LimitID,
+			UsedPercent:  usedPct,
+			ResetsAt:     resetText,
+			ResetsAtUnix: harnesses.ParseAbsoluteResetUnix(resetText),
+			State:        geminiQuotaState(usedPct),
 		})
 	}
 	return windows

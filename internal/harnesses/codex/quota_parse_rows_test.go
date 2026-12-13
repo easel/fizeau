@@ -22,6 +22,8 @@ func TestParseCodexStatusOutputLabelledRowsPrefersPrimarySection(t *testing.T) {
 	require.Equal(t, "7d", windows[0].Name)
 	require.Equal(t, 10080, windows[0].WindowMinutes)
 	require.Equal(t, 1.0, windows[0].UsedPercent)
+	require.Equal(t, "17:01 on 3 Sep", windows[0].ResetsAt)
+	require.Zero(t, windows[0].ResetsAtUnix)
 	require.True(t, codexQuotaOutputComplete(codexStatusRows0148))
 }
 
@@ -36,4 +38,18 @@ func TestParseCodexStatusOutputLabelledRowsFallsBackToModelSection(t *testing.T)
 	require.Equal(t, 25.0, windows[0].UsedPercent)
 	require.Equal(t, "7d", windows[1].Name)
 	require.Equal(t, 60.0, windows[1].UsedPercent)
+	require.Zero(t, windows[0].ResetsAtUnix)
+	require.Zero(t, windows[1].ResetsAtUnix)
+}
+
+func TestParseCodexStatusOutput_AbsoluteResetTimestamps(t *testing.T) {
+	text := "/status\n" +
+		"│  5h limit:      [████] 80% left (resets 2026-05-14T22:00:00Z) │\n" +
+		"│  Weekly limit:  [████] 40% left (resets 1779210000)           │\n"
+	windows := parseCodexStatusOutput(text)
+	require.Len(t, windows, 2)
+	require.Equal(t, "2026-05-14T22:00:00Z", windows[0].ResetsAt)
+	require.Equal(t, int64(1778796000), windows[0].ResetsAtUnix)
+	require.Equal(t, "1779210000", windows[1].ResetsAt)
+	require.Equal(t, int64(1779210000), windows[1].ResetsAtUnix)
 }

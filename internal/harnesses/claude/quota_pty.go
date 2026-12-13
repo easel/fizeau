@@ -219,14 +219,18 @@ func remainingPercent(used float64) int {
 func quotaRecord(windows []harnesses.QuotaWindow, metadata map[string]any) cassette.QuotaRecord {
 	records := make([]map[string]any, 0, len(windows))
 	for _, window := range windows {
-		records = append(records, map[string]any{
+		rec := map[string]any{
 			"name":           window.Name,
 			"limit_id":       window.LimitID,
 			"window_minutes": window.WindowMinutes,
 			"used_percent":   window.UsedPercent,
 			"resets_at":      window.ResetsAt,
 			"state":          window.State,
-		})
+		}
+		if window.ResetsAtUnix > 0 {
+			rec["resets_at_unix"] = window.ResetsAtUnix
+		}
+		records = append(records, rec)
 	}
 	accountClass, _ := metadata["plan_type"].(string)
 	return cassette.QuotaRecord{

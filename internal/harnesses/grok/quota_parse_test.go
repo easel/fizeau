@@ -39,6 +39,9 @@ func TestParseGrokUsageOutputCapturedFixture(t *testing.T) {
 	if w.ResetsAt != "July 27, 09:48" {
 		t.Errorf("ResetsAt = %q, want %q", w.ResetsAt, "July 27, 09:48")
 	}
+	if w.ResetsAtUnix != 0 {
+		t.Errorf("ResetsAtUnix = %d, want 0 for relative phrase", w.ResetsAtUnix)
+	}
 	if w.State != "ok" {
 		t.Errorf("State = %q, want ok", w.State)
 	}
@@ -131,10 +134,27 @@ func TestParseGrokUsageOutputDialogLayout(t *testing.T) {
 	if w.ResetsAt != "September 7, 09:48" {
 		t.Errorf("ResetsAt = %q, want %q", w.ResetsAt, "September 7, 09:48")
 	}
+	if w.ResetsAtUnix != 0 {
+		t.Errorf("ResetsAtUnix = %d, want 0 for relative phrase", w.ResetsAtUnix)
+	}
 	if w.LimitID != "grok-weekly" {
 		t.Errorf("LimitID = %q, want grok-weekly", w.LimitID)
 	}
 	if !grokQuotaOutputComplete(fixtureGrokDialogUsage) {
 		t.Error("dialog layout should satisfy grokQuotaOutputComplete")
+	}
+}
+
+func TestParseGrokUsageOutput_AbsoluteResetTimestamps(t *testing.T) {
+	rfcText := "Weekly limit: 40%\nNext reset: 2026-05-14T22:00:00Z\n"
+	windows := parseGrokUsageOutput(rfcText)
+	if len(windows) != 1 || windows[0].ResetsAtUnix != 1778796000 {
+		t.Fatalf("RFC3339 reset: got %+v, want ResetsAtUnix=1778796000", windows)
+	}
+
+	unixDialog := "│ Weekly limit (SuperGrok) │\n│ ██ 15% │\n│ Resets: 1779210000 │\n"
+	windows = parseGrokUsageOutput(unixDialog)
+	if len(windows) != 1 || windows[0].ResetsAtUnix != 1779210000 {
+		t.Fatalf("unix dialog reset: got %+v, want ResetsAtUnix=1779210000", windows)
 	}
 }
