@@ -12,15 +12,22 @@ func TestGitignoreIgnoresDDxRunStateDir(t *testing.T) {
 
 	assertGitTracked(t, repoRoot, ".ddx/beads.jsonl")
 
-	ignored, output := gitCheckIgnore(t, repoRoot, ".ddx/run-state/example.json")
-	if !ignored {
-		t.Fatal("expected .ddx/run-state/example.json to be gitignored")
-	}
-	if output != ".ddx/run-state/example.json" {
-		t.Fatalf("git check-ignore output = %q, want %q", output, ".ddx/run-state/example.json")
+	for _, path := range []string{
+		".ddx/run-state/example.json",
+		".ddx/executions/example/prompt.md",
+		".ddx/attachments/example/events.jsonl",
+		".fizeau/sessions/example.jsonl",
+	} {
+		ignored, output := gitCheckIgnore(t, repoRoot, path)
+		if !ignored {
+			t.Fatalf("expected %s to be gitignored", path)
+		}
+		if output != path {
+			t.Fatalf("git check-ignore output = %q, want %q", output, path)
+		}
 	}
 
-	ignored, output = gitCheckIgnore(t, repoRoot, ".ddx/beads.jsonl")
+	ignored, output := gitCheckIgnore(t, repoRoot, ".ddx/beads.jsonl")
 	if ignored {
 		t.Fatalf("expected tracked DDx audit file to remain unignored, got output %q", output)
 	}
