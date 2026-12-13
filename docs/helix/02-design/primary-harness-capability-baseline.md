@@ -65,7 +65,7 @@ Current evidence:
 | Cancel and timeout status | `service_execute_test.go:TestExecute_OSCancelDuringStreaming` and `service_execute_test.go:TestExecute_TimeoutWallClock` assert cancelled/timed-out/failed terminal statuses instead of success. |
 | PermissionModes | `service_execute_test.go:TestExecute_NativeSafePermissionExposesReadOnlyTools`, `TestExecute_NativeUnrestrictedToolsForwarded`, and `TestExecute_NativeSupervisedPermissionRejected` assert the documented `safe`/`unrestricted` modes and explicit `supervised` rejection. |
 | SetReasoning | `service_execute_test.go:TestExecute_NativeReasoningForwarded` asserts requested reasoning is forwarded to the native provider path. |
-| ListModels and SetModel | `service_models_test.go` covers native provider model listing and harness-filtered model selection; `service_route_attempts_test.go`, `service_routestatus_external_test.go`, and `service_routestatus_nil_config_test.go` cover resolved provider/model decisions through `ResolveRoute`. |
+| ListModels and SetModel | `service_models_test.go` covers native provider model listing and harness-filtered model selection; `service_route_attempts_test.go` and `service_routestatus_external_test.go` cover resolved provider/model decisions through `ResolveRoute`. |
 | QuotaStatus | n/a for the native harness; quota belongs to the selected provider backend. |
 
 ## Automatic Routing Eligibility
