@@ -12,22 +12,21 @@ func TestGitignoreIgnoresDDxRunStateDir(t *testing.T) {
 
 	assertGitTracked(t, repoRoot, ".ddx/beads.jsonl")
 
-	for _, path := range []string{
+	ignoredPaths := []string{
 		".ddx/run-state/example.json",
 		".ddx/executions/example/prompt.md",
 		".ddx/attachments/example/events.jsonl",
 		".fizeau/sessions/example.jsonl",
-	} {
-		ignored, output := gitCheckIgnore(t, repoRoot, path)
-		if !ignored {
-			t.Fatalf("expected %s to be gitignored", path)
-		}
-		if output != path {
-			t.Fatalf("git check-ignore output = %q, want %q", output, path)
-		}
+	}
+	ignored, output := gitCheckIgnore(t, repoRoot, ignoredPaths...)
+	if !ignored {
+		t.Fatalf("expected %v to be gitignored", ignoredPaths)
+	}
+	if want := strings.Join(ignoredPaths, "\n"); output != want {
+		t.Fatalf("git check-ignore output = %q, want %q", output, want)
 	}
 
-	ignored, output := gitCheckIgnore(t, repoRoot, ".ddx/beads.jsonl")
+	ignored, output = gitCheckIgnore(t, repoRoot, ".ddx/beads.jsonl")
 	if ignored {
 		t.Fatalf("expected tracked DDx audit file to remain unignored, got output %q", output)
 	}
@@ -55,10 +54,11 @@ func assertGitTracked(t testing.TB, repoRoot, path string) {
 	}
 }
 
-func gitCheckIgnore(t testing.TB, repoRoot, path string) (bool, string) {
+func gitCheckIgnore(t testing.TB, repoRoot string, paths ...string) (bool, string) {
 	t.Helper()
 
-	cmd := exec.Command("git", "check-ignore", path)
+	args := append([]string{"check-ignore"}, paths...)
+	cmd := exec.Command("git", args...)
 	cmd.Dir = repoRoot
 	out, err := cmd.CombinedOutput()
 	trimmed := strings.TrimSpace(string(out))
@@ -71,6 +71,6 @@ func gitCheckIgnore(t testing.TB, repoRoot, path string) (bool, string) {
 		return false, trimmed
 	}
 
-	t.Fatalf("git check-ignore %s: %v\n%s", path, err, trimmed)
+	t.Fatalf("git check-ignore %v: %v\n%s", paths, err, trimmed)
 	return false, ""
 }

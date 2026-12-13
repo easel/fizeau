@@ -13,19 +13,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestReadClaudeQuotaViaPTYWaitsForRequiredUsageSections(t *testing.T) {
+func writeFakeClaudeQuotaScript(t *testing.T, dir, name, body string) string {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell-backed PTY probes require Unix PTY support")
 	}
+	script := filepath.Join(dir, name)
+	require.NoError(t, os.WriteFile(script, []byte(body), 0o700))
+	return script
+}
+
+func TestReadClaudeQuotaViaPTYWaitsForRequiredUsageSections(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "claude")
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+	script := writeFakeClaudeQuotaScript(t, dir, "claude", `#!/bin/sh
 printf 'Claude Max\r\n❯ '
 IFS= read line
 printf 'Current session\r\n4%% used\r\nResets 4pm (UTC)\r\n'
 printf 'Current week (all models)\r\n'
-sleep 5
-`), 0o700))
+exec sleep 5
+`)
 	cassetteDir := filepath.Join(dir, "cassette")
 
 	windows, account, err := readClaudeQuotaViaPTY(200*time.Millisecond, WithQuotaPTYCommand(script), WithQuotaPTYCassetteDir(cassetteDir))
@@ -39,12 +46,9 @@ sleep 5
 }
 
 func TestReadClaudeQuotaViaPTYAcceptsSonnetOnlyWeeklyUsage(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell-backed PTY probes require Unix PTY support")
-	}
+	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "fake-claude")
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+	script := writeFakeClaudeQuotaScript(t, dir, "fake-claude", `#!/bin/sh
 printf 'Claude Max\r\n❯ '
 IFS= read line
 cat <<'EOF'
@@ -55,8 +59,8 @@ Current week (Sonnet only)
 10% used
 Resets Monday (UTC)
 EOF
-sleep 1
-`), 0o700))
+exec sleep 1
+`)
 
 	windows, account, err := readClaudeQuotaViaPTY(2*time.Second, WithQuotaPTYCommand(script))
 	require.NoError(t, err)
@@ -66,12 +70,9 @@ sleep 1
 }
 
 func TestReadClaudeQuotaViaPTYRecordsEvidenceFreshness(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell-backed PTY probes require Unix PTY support")
-	}
+	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "claude")
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+	script := writeFakeClaudeQuotaScript(t, dir, "claude", `#!/bin/sh
 if [ "$1" = "--version" ]; then
   printf 'claude-test 1.2.3\n'
   exit 0
@@ -86,8 +87,8 @@ Current week (all models)
 10% used
 Resets Monday (UTC)
 EOF
-sleep 1
-`), 0o700))
+exec sleep 1
+`)
 	cassetteDir := filepath.Join(dir, "cassette")
 
 	_, _, err := readClaudeQuotaViaPTY(
@@ -109,12 +110,9 @@ sleep 1
 }
 
 func TestReadClaudeQuotaViaPTYRejectsMissingAccountPlan(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell-backed PTY probes require Unix PTY support")
-	}
+	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "fake-claude")
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+	script := writeFakeClaudeQuotaScript(t, dir, "fake-claude", `#!/bin/sh
 printf 'Claude Code\r\n❯ '
 IFS= read line
 cat <<'EOF'
@@ -125,8 +123,8 @@ Current week (all models)
 10% used
 Resets Monday (UTC)
 EOF
-sleep 1
-`), 0o700))
+exec sleep 1
+`)
 	cassetteDir := filepath.Join(dir, "cassette")
 
 	windows, account, err := readClaudeQuotaViaPTY(10*time.Second, WithQuotaPTYCommand(script), WithQuotaPTYCassetteDir(cassetteDir))
@@ -139,14 +137,11 @@ sleep 1
 }
 
 func TestReadClaudeQuotaViaPTYCapturesPlanFromBannerWhenDialogHidesIt(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell-backed PTY probes require Unix PTY support")
-	}
+	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "claude")
 	// Claude Code >= 2.1.260: the banner names the plan, then /usage opens a
 	// full-screen dialog (simulated with an ANSI clear) that never mentions it.
-	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
+	script := writeFakeClaudeQuotaScript(t, dir, "claude", `#!/bin/sh
 printf 'Fable 5.1 with high effort \302\267 Claude Max\r\n\342\235\257 '
 IFS= read line
 printf '\033[2J\033[H'
@@ -158,8 +153,8 @@ Current week (all models)
 6% used
 Resets Sep 9, 11:59pm (America/New_York)
 EOF2
-sleep 1
-`), 0o700))
+exec sleep 1
+`)
 
 	windows, account, err := readClaudeQuotaViaPTY(10*time.Second, WithQuotaPTYCommand(script))
 	require.NoError(t, err)

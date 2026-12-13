@@ -36,7 +36,7 @@ printf 'model:     gpt-5.4 medium   /model to change\r\n› '
 IFS= read line
 printf '/status\r\n  gpt-5.4 high · 73%% left · /tmp/work\r\n'
 printf 'Heads up, you have less than 5%% of your weekly limit left.\r\n› '
-sleep 1
+exec sleep 1
 `), 0o700))
 	cassetteDir := filepath.Join(dir, "cassette")
 
@@ -66,7 +66,7 @@ func TestReadCodexQuotaViaPTY_DoesNotAcceptStaleStartupStatus(t *testing.T) {
 	require.NoError(t, os.WriteFile(script, []byte(`#!/bin/sh
 printf '› gpt-5.4 high · 100%% left · /tmp/work\n'
 IFS= read line
-sleep 5
+exec sleep 5
 `), 0o700))
 	cassetteDir := filepath.Join(dir, "cassette")
 
