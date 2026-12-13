@@ -1,6 +1,6 @@
 module github.com/easel/fizeau/website
 
-go 1.27.1
+go 1.27.5
 
 require (
 	github.com/chromedp/cdproto v0.0.0-20260912003405-686a5c723acc

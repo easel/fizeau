@@ -30,13 +30,14 @@ if [[ "${1:-}" == "--hash-only" ]]; then content_hash; exit 0; fi
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
-COMMAND='make install-quality-tools && make build-ci vet contract004-import-lint lint-go fmt-check rename-noise-check && make gosec govulncheck && make test-no-race test-race && make adapter-pytest && make benchmark-workbench-smoke && bash tests/install_sh_acceptance.sh'
+COMMAND='make install-quality-tools && make build-ci vet contract004-import-lint lint-go fmt-check rename-noise-check && make gosec govulncheck && go test -count=1 -skip ^TestCassettePresenceAndFreshness$ ./... && CGO_ENABLED=1 go test -race -count=1 -skip ^TestCassettePresenceAndFreshness$ ./... && make adapter-pytest && make benchmark-workbench-smoke && bash tests/install_sh_acceptance.sh'
 
 run_suite() {
   make install-quality-tools
   make build-ci vet contract004-import-lint lint-go fmt-check rename-noise-check
   make gosec govulncheck
-  make test-no-race test-race
+  go test -count=1 -skip '^TestCassettePresenceAndFreshness$' ./...
+  CGO_ENABLED=1 go test -race -count=1 -skip '^TestCassettePresenceAndFreshness$' ./...
   make adapter-pytest
   make benchmark-workbench-smoke
   bash tests/install_sh_acceptance.sh

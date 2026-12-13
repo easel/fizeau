@@ -37,6 +37,7 @@ func TestRunner_HealthCheck_NoBinary(t *testing.T) {
 
 // TestRunner_Execute_HappyPath runs a fake script that emits gemini-style output.
 func TestRunner_Execute_HappyPath(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
@@ -134,6 +135,7 @@ EOF
 }
 
 func TestRunner_Execute_CostPresence(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
@@ -198,6 +200,7 @@ EOF
 }
 
 func TestRunner_Execute_RequestControls(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	capture := newGeminiScriptCapture(t)
 	workDir := t.TempDir()
 
@@ -233,6 +236,7 @@ func TestRunner_Execute_RequestControls(t *testing.T) {
 }
 
 func TestRunner_Execute_StdinPromptMode(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	capture := newGeminiScriptCapture(t)
 
 	r := &Runner{
@@ -273,6 +277,7 @@ func TestRunner_Info_UnsupportedReasoningIsExplicit(t *testing.T) {
 }
 
 func TestRunner_Execute_RejectsReasoning(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	r := &Runner{
 		Binary:   os.Args[0],
 		BaseArgs: []string{"-test.run=TestGeminiHelperProcess", "--"},
@@ -516,6 +521,7 @@ func TestModelDiscoveryFromRecordedCLISurface(t *testing.T) {
 // TestRunner_Execute_ProcessGroupCleanupOnSuccess verifies that the process
 // group is cleaned up after successful completion (not just on cancellation).
 func TestRunner_Execute_ProcessGroupCleanupOnSuccess(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
@@ -574,6 +580,7 @@ EOF
 // TestRunner_Execute_TimeoutKillsProcessGroup verifies that timeout triggers
 // process group termination with escalation.
 func TestRunner_Execute_TimeoutKillsProcessGroup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
@@ -634,6 +641,7 @@ sleep 10
 // TestRunner_Execute_ContextCancellationKillsProcessGroup verifies that context
 // cancellation triggers process group termination.
 func TestRunner_Execute_ContextCancellationKillsProcessGroup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
