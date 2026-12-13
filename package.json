@@ -4,9 +4,9 @@
   },
   "devDependencies": {
     "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
-    "@perspective-dev/client": "^4.5.2",
-    "@perspective-dev/viewer": "^4.5.2",
-    "@perspective-dev/viewer-datagrid": "^4.5.2",
+    "@perspective-dev/client": "4.4.1",
+    "@perspective-dev/viewer": "4.4.1",
+    "@perspective-dev/viewer-datagrid": "4.4.1",
     "@redwoodjs/agent-ci": "^0.18.1",
     "esbuild": "^0.28.2"
   }
