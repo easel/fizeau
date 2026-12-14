@@ -12,11 +12,24 @@ import (
 
 	"github.com/easel/fizeau/internal/compaction"
 	agentcore "github.com/easel/fizeau/internal/core"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	oaiProvider "github.com/easel/fizeau/internal/provider/openai"
 	"github.com/easel/fizeau/internal/session"
 	"github.com/easel/fizeau/internal/skill"
 	"github.com/easel/fizeau/internal/tool"
 	"github.com/easel/fizeau/internal/tool/anchorstore"
+)
+
+// Model provenance (re-exported for agentcli/service callers).
+
+type ModelProvenance = modelcatalog.ModelProvenance
+
+const (
+	ModelProvenanceExplicitUserPin = modelcatalog.ModelProvenanceExplicitUserPin
+	ModelProvenanceConfigDefault   = modelcatalog.ModelProvenanceConfigDefault
+	ModelProvenanceRouted          = modelcatalog.ModelProvenanceRouted
+	ModelProvenanceFuzzy           = modelcatalog.ModelProvenanceFuzzy
+	ModelProvenanceAlias           = modelcatalog.ModelProvenanceAlias
 )
 
 // Skill discovery and the load_skill tool.

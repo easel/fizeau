@@ -56,6 +56,7 @@ type ModelEntry struct {
 	ContextWindow      int                         `yaml:"context_window,omitempty"`
 	Power              int                         `yaml:"power,omitempty" json:"power,omitempty"`
 	ExactPinOnly       bool                        `yaml:"exact_pin_only,omitempty" json:"exact_pin_only,omitempty"`
+	Fast               bool                        `yaml:"fast,omitempty" json:"fast,omitempty"`
 	NoTools            bool                        `yaml:"no_tools,omitempty"`
 	ReasoningDefault   reasoning.Reasoning         `yaml:"reasoning_default,omitempty"`
 	ReasoningMaxTokens int                         `yaml:"reasoning_max_tokens,omitempty"`

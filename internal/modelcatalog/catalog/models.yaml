@@ -228,6 +228,7 @@ models:
     deployment_class: managed_cloud_frontier
     power: 0
     exact_pin_only: true
+    fast: true
     power_provenance:
       method: catalog_bootstrap_cost_recency
       recency: '2026-07-08'
@@ -269,6 +270,7 @@ models:
     deployment_class: managed_cloud_frontier
     power: 0
     exact_pin_only: true
+    fast: true
     power_provenance:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
@@ -310,6 +312,7 @@ models:
     deployment_class: managed_cloud_frontier
     power: 0
     exact_pin_only: true
+    fast: true
     power_provenance:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
@@ -352,6 +355,7 @@ models:
     deployment_class: managed_cloud_frontier
     power: 0
     exact_pin_only: true
+    fast: true
     power_provenance:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
@@ -392,6 +396,7 @@ models:
     deployment_class: metered_cloud
     power: 0
     exact_pin_only: true
+    fast: true
     power_provenance:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
