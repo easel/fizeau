@@ -24,8 +24,8 @@ func TestDiscoveryCacheSharedAcrossRunnerDefaultResolutions(t *testing.T) {
 		}, nil
 	})
 
-	first := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "", "gpt-5.4")
-	second := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "", "gpt-5.4")
+	first := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "", "", "gpt-5.4")
+	second := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "", "", "gpt-5.4")
 
 	if first.ResolvedModel != "gpt-5.5" || second.ResolvedModel != "gpt-5.5" {
 		t.Fatalf("resolved models: got %q and %q, want gpt-5.5", first.ResolvedModel, second.ResolvedModel)
@@ -44,7 +44,7 @@ func TestResolveRunnerModelExplicitPinWins(t *testing.T) {
 		}, nil
 	})
 
-	got := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "gpt-5.4", "gpt-5.4")
+	got := resolveRunnerModel(cache, "codex", modelcatalog.SurfaceCodex, "gpt-5.4", modelcatalog.ModelProvenanceExplicitUserPin, "gpt-5.4")
 	if !got.ExplicitPin || got.ResolvedModel != "gpt-5.4" {
 		t.Fatalf("resolution = %#v, want explicit gpt-5.4", got)
 	}

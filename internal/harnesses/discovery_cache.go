@@ -92,6 +92,7 @@ type RunnerModelResolution struct {
 	Surface           string `json:"surface"`
 	Warning           string `json:"warning,omitempty"`
 	Reason            string `json:"reason,omitempty"`
+	Error             string `json:"error,omitempty"`
 	ExplicitPin       bool   `json:"explicit_pin,omitempty"`
 }
 
@@ -103,17 +104,23 @@ type modelCandidate struct {
 }
 
 func ResolveRunnerModel(harnessName string, surface modelcatalog.Surface, requestedModel, fallbackDefault string) RunnerModelResolution {
-	return resolveRunnerModel(defaultDiscoveryCache, harnessName, surface, requestedModel, fallbackDefault)
+	return ResolveRunnerModelWithCache(defaultDiscoveryCache, harnessName, surface, requestedModel, fallbackDefault)
 }
 
 func ResolveRunnerModelWithCache(cache *ModelDiscoveryCache, harnessName string, surface modelcatalog.Surface, requestedModel, fallbackDefault string) RunnerModelResolution {
+	return ResolveRunnerModelWithProvenance(cache, harnessName, surface, requestedModel, "", fallbackDefault)
+}
+
+// ResolveRunnerModelWithProvenance resolves a runner-level model or discovery
+// default and validates it through modelcatalog.ResolveConcreteModel.
+func ResolveRunnerModelWithProvenance(cache *ModelDiscoveryCache, harnessName string, surface modelcatalog.Surface, requestedModel string, provenance modelcatalog.ModelProvenance, fallbackDefault string) RunnerModelResolution {
 	if cache == nil {
 		cache = defaultDiscoveryCache
 	}
-	return resolveRunnerModel(cache, harnessName, surface, requestedModel, fallbackDefault)
+	return resolveRunnerModel(cache, harnessName, surface, requestedModel, provenance, fallbackDefault)
 }
 
-func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface modelcatalog.Surface, requestedModel, fallbackDefault string) RunnerModelResolution {
+func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface modelcatalog.Surface, requestedModel string, provenance modelcatalog.ModelProvenance, fallbackDefault string) RunnerModelResolution {
 	resolution := RunnerModelResolution{
 		HarnessName:       harnessName,
 		RequestedModel:    requestedModel,
@@ -124,11 +131,23 @@ func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface 
 
 	requestedModel = strings.TrimSpace(requestedModel)
 	if requestedModel != "" {
-		resolution.ResolvedModel = requestedModel
-		resolution.ExplicitPin = true
-		snapshot, err := cache.Snapshot(harnessName, EmbeddedDiscoverySource)
+		prov := modelcatalog.NormalizeRequestedProvenance(requestedModel, provenance)
+		checked, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+			CandidateModel:      requestedModel,
+			CandidateProvenance: prov,
+			RequestedModel:      requestedModel,
+			RequestedProvenance: prov,
+		})
 		if err != nil {
-			resolution.Warning = fmt.Sprintf("model discovery unavailable for explicit pin validation: %v", err)
+			resolution.Error = err.Error()
+			resolution.Reason = "fast_model_rejected"
+			return resolution
+		}
+		resolution.ResolvedModel = checked.Model
+		resolution.ExplicitPin = checked.Provenance == modelcatalog.ModelProvenanceExplicitUserPin
+		snapshot, snapErr := cache.Snapshot(harnessName, EmbeddedDiscoverySource)
+		if snapErr != nil {
+			resolution.Warning = fmt.Sprintf("model discovery unavailable for explicit pin validation: %v", snapErr)
 			resolution.Reason = "explicit_pin_discovery_unavailable"
 			return resolution
 		}
@@ -140,29 +159,41 @@ func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface 
 		return resolution
 	}
 
+	finalizeDefault := func(candidate string, prov modelcatalog.ModelProvenance) RunnerModelResolution {
+		checked, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+			CandidateModel:      candidate,
+			CandidateProvenance: prov,
+		})
+		if err != nil {
+			resolution.ResolvedModel = ""
+			resolution.Error = err.Error()
+			resolution.Reason = "fast_model_rejected"
+			return resolution
+		}
+		resolution.ResolvedModel = checked.Model
+		return resolution
+	}
+
 	snapshot, err := cache.Snapshot(harnessName, EmbeddedDiscoverySource)
 	if err != nil {
-		resolution.ResolvedModel = fallbackDefault
 		resolution.Warning = fmt.Sprintf("model discovery lookup failed; using fallback default %q: %v", fallbackDefault, err)
 		resolution.Reason = "discovery_lookup_failed"
-		return resolution
+		return finalizeDefault(fallbackDefault, modelcatalog.ModelProvenanceConfigDefault)
 	}
 	resolution.Source = snapshot.Source
 
 	catalog, err := modelcatalog.Default()
 	if err != nil {
-		resolution.ResolvedModel = fallbackDefault
 		resolution.Warning = fmt.Sprintf("model catalog load failed; using fallback default %q: %v", fallbackDefault, err)
 		resolution.Reason = "catalog_load_failed"
-		return resolution
+		return finalizeDefault(fallbackDefault, modelcatalog.ModelProvenanceConfigDefault)
 	}
 
 	candidates := autoRoutableSnapshotCandidates(catalog, snapshot, surface)
 	if len(candidates) == 0 {
-		resolution.ResolvedModel = fallbackDefault
 		resolution.Warning = fmt.Sprintf("model discovery snapshot %s had no auto-routable catalog candidates; using fallback default %q", snapshot.Source, fallbackDefault)
 		resolution.Reason = "no_auto_routable_discovery_candidate"
-		return resolution
+		return finalizeDefault(fallbackDefault, modelcatalog.ModelProvenanceConfigDefault)
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if cmp := candidates[i].parsed.Compare(candidates[j].parsed); cmp != 0 {
@@ -174,11 +205,11 @@ func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface 
 		return candidates[i].order < candidates[j].order
 	})
 
-	resolution.ResolvedModel = candidates[0].model
-	if resolution.ResolvedModel != fallbackDefault {
+	resolved := candidates[0].model
+	if resolved != fallbackDefault {
 		resolution.Reason = "discovery_default_changed"
 	}
-	return resolution
+	return finalizeDefault(resolved, modelcatalog.ModelProvenanceRouted)
 }
 
 func autoRoutableSnapshotCandidates(catalog *modelcatalog.Catalog, snapshot ModelDiscoverySnapshot, surface modelcatalog.Surface) []modelCandidate {

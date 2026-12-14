@@ -66,11 +66,42 @@ type SubprocessCallbacks struct {
 
 // RunSubprocess executes a subprocess harness and forwards its event stream.
 func RunSubprocess(ctx context.Context, req SubprocessRequest, runner harnesses.Harness, cb SubprocessCallbacks) {
+	resolvedConcrete, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      req.Decision.Model,
+		CandidateProvenance: req.Decision.ModelProvenance,
+		RequestedModel:      req.RequestedModel,
+		RequestedProvenance: req.RequestedModelProvenance,
+		Catalog:             req.Catalog,
+	})
+	if modelErr != nil {
+		durationMS := int64(0)
+		if !req.Started.IsZero() {
+			durationMS = time.Since(req.Started).Milliseconds()
+		}
+		final := harnesses.FinalData{
+			Status:     "failed",
+			Error:      modelErr.Error(),
+			DurationMS: durationMS,
+			RoutingActual: &harnesses.RoutingActual{
+				Harness:        req.Decision.Harness,
+				Provider:       req.Decision.Provider,
+				ServerInstance: req.Decision.ServerInstance,
+				Model:          req.Decision.Model,
+			},
+		}
+		emitSubprocessFinal(ctx, req, cb, harnesses.Event{
+			Type:     harnesses.EventTypeFinal,
+			Time:     time.Now().UTC(),
+			Metadata: req.Metadata,
+		}, final, TerminalOriginRouting)
+		return
+	}
 	hReq := harnesses.ExecuteRequest{
 		Prompt:            req.Prompt,
 		SystemPrompt:      req.SystemPrompt,
 		Provider:          req.Decision.Provider,
-		Model:             req.Decision.Model,
+		Model:             resolvedConcrete.Model,
+		ModelProvenance:   resolvedConcrete.Provenance,
 		WorkDir:           req.WorkDir,
 		Permissions:       req.Permissions,
 		Temperature:       subprocessTemperature(req.Temperature),

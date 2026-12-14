@@ -191,7 +191,10 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 		base = []string{"--output-format", "streaming-json"}
 	}
 	args := append([]string{}, base...)
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "grok", modelcatalog.SurfaceGrok, req.Model, fallbackDefaultModel)
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(r.DiscoveryCache, "grok", modelcatalog.SurfaceGrok, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, -1, "", errors.New(modelResolution.Error), "failed"
+	}
 	reasoningResolution := harnesses.ResolveRunnerReasoningWithCache(r.DiscoveryCache, "grok", req.Reasoning)
 
 	// Permission args: unrestricted auto-approves all tool executions;

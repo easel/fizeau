@@ -886,7 +886,8 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 
 	for i := range out {
 		if out[i].Eligible {
-			if IsFastModel(out[i].Model) {
+			decProv := decisionModelProvenance(req, out[i])
+			if IsFastModel(out[i].Model) && decProv == modelcatalog.ModelProvenanceExplicitUserPin {
 				slog.Warn("routing selected fast variant via explicit exact pin",
 					"model", out[i].Model,
 					"harness", out[i].Harness,
@@ -900,7 +901,7 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 				Endpoint:        out[i].Endpoint,
 				ServerInstance:  out[i].ServerInstance,
 				Model:           out[i].Model,
-				ModelProvenance: decisionModelProvenance(req, out[i]),
+				ModelProvenance: decProv,
 				Reason:          fmt.Sprintf("policy=%s; score=%.1f", req.Policy, out[i].Score),
 				Candidates:      out,
 			}, nil

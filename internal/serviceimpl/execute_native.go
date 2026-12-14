@@ -160,10 +160,34 @@ func RunNative(ctx context.Context, req NativeRequest, cb NativeCallbacks) {
 	if actualProvider == "" {
 		actualProvider = req.Decision.Provider
 	}
-	actualModel := req.Decision.Model
-	if actualModel == "" {
-		actualModel = resolvedProvider.Model
+	resolvedConcrete, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      req.Decision.Model,
+		CandidateProvenance: req.Decision.ModelProvenance,
+		FallbackModel:       resolvedProvider.Model,
+		FallbackProvenance:  modelcatalog.ModelProvenanceConfigDefault,
+		RequestedModel:      req.Model,
+		RequestedProvenance: req.ModelProvenance,
+		Catalog:             req.Catalog,
+	})
+	if modelErr != nil {
+		rejectedModel := req.Decision.Model
+		if rejectedModel == "" {
+			rejectedModel = resolvedProvider.Model
+		}
+		finalize(cb, harnesses.FinalData{
+			Status:     "failed",
+			Error:      modelErr.Error(),
+			DurationMS: time.Since(req.Started).Milliseconds(),
+			RoutingActual: &harnesses.RoutingActual{
+				Harness:        actualHarness,
+				Provider:       actualProvider,
+				ServerInstance: req.Decision.ServerInstance,
+				Model:          rejectedModel,
+			},
+		}, TerminalOriginRouting)
+		return
 	}
+	actualModel := resolvedConcrete.Model
 	if provider == nil {
 		finalize(cb, harnesses.FinalData{
 			Status:     "failed",

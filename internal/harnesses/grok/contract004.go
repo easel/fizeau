@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 // grokQuotaFreshness is the constant freshness window for grok quota
@@ -241,7 +242,14 @@ func (r *Runner) ResolveModelAlias(family string, snapshot harnesses.ModelDiscov
 		// model matches; treat that as unresolvable per CONTRACT-004.
 		return "", harnesses.ErrAliasNotResolvable
 	}
-	return resolved, nil
+	checked, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      resolved,
+		CandidateProvenance: modelcatalog.ModelProvenanceAlias,
+	})
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", harnesses.ErrAliasNotResolvable, err)
+	}
+	return checked.Model, nil
 }
 
 // SupportedAliases implements harnesses.ModelDiscoveryHarness.

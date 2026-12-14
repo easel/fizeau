@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 const grokModelDiscoveryFreshnessWindow = 24 * time.Hour
@@ -201,6 +202,12 @@ func latestGrokModel(major string, models []string) string {
 	bestHasSuffix := true
 	for _, model := range models {
 		candidate := strings.ToLower(strings.TrimSpace(model))
+		if _, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+			CandidateModel:      candidate,
+			CandidateProvenance: modelcatalog.ModelProvenanceAlias,
+		}); err != nil {
+			continue
+		}
 		parts, hasSuffix, ok := parseGrokVersion(candidate)
 		if !ok {
 			continue

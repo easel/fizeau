@@ -121,6 +121,7 @@ func (s *service) Continue(ctx context.Context, req ServiceContinuationRequest) 
 			ParentSessionID: parent.ParentSessionID,
 			Route:           parent.Route,
 			Request:         continuationHarnessRequest(coordinatorRequest),
+			Catalog:         serviceRoutingCatalog(),
 		})
 		if prepareErr == nil {
 			lineage.Disposition = ContinuationResumed
