@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	endpointmodel "github.com/easel/fizeau/internal/endpoint"
+	"github.com/easel/fizeau/internal/providermodel"
 
 	"github.com/easel/fizeau/internal/modelref"
 )
@@ -71,7 +71,7 @@ type discoveryPayload struct {
 	Source                    string    `json:"source,omitempty"`
 }
 
-func discoverProvider(ctx context.Context, providerName string, pc config.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
+func discoverProvider(ctx context.Context, providerName string, pc providermodel.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
 	providerType := normalizeProviderType(pc.Type)
 	switch providerType {
 	case "claude", "codex", "grok":
@@ -104,7 +104,7 @@ func discoverProvider(ctx context.Context, providerName string, pc config.Provid
 	}
 }
 
-func discoverOpenAICompatibleProvider(ctx context.Context, providerName string, pc config.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
+func discoverOpenAICompatibleProvider(ctx context.Context, providerName string, pc providermodel.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
 	if cache == nil {
 		return providerDiscoveryResult{Sources: map[string]SourceMeta{providerName: {Stale: true, Error: "discovery cache is nil"}}}
 	}
@@ -176,7 +176,7 @@ func discoverOpenAICompatibleEndpoint(ctx context.Context, providerName, provide
 	})
 }
 
-func discoverPropsProvider(ctx context.Context, providerName string, pc config.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
+func discoverPropsProvider(ctx context.Context, providerName string, pc providermodel.ProviderConfig, cache *discoverycache.Cache, opts AssembleOptions) providerDiscoveryResult {
 	if cache == nil {
 		return providerDiscoveryResult{Sources: map[string]SourceMeta{providerName + ":props": {Stale: true, Error: "discovery cache is nil"}}}
 	}
@@ -776,7 +776,7 @@ func discoverySource(name string, ttl, deadline time.Duration) discoverycache.So
 	return discoverycache.Source{Tier: "discovery", Name: name, TTL: ttl, RefreshDeadline: deadline}
 }
 
-func discoveryTTLForProvider(pc config.ProviderConfig) time.Duration {
+func discoveryTTLForProvider(pc providermodel.ProviderConfig) time.Duration {
 	switch normalizeProviderType(pc.Type) {
 	case "ds4", "vidar-ds4", "sindri-llamacpp", "lucebox", "lmstudio", "llama-server", "omlx", "rapid-mlx", "vllm", "ollama":
 		return discoveryTTLHTTPLocal
@@ -794,15 +794,15 @@ func hasPropsDiscovery(providerType string) bool {
 	}
 }
 
-func hasDiscoveryEndpoint(pc config.ProviderConfig) bool {
+func hasDiscoveryEndpoint(pc providermodel.ProviderConfig) bool {
 	return firstBaseURL(pc) != ""
 }
 
-func providerTypeFromProviderConfig(pc config.ProviderConfig) string {
+func providerTypeFromProviderConfig(pc providermodel.ProviderConfig) string {
 	return normalizeProviderType(pc.Type)
 }
 
-func firstBaseURL(pc config.ProviderConfig) string {
+func firstBaseURL(pc providermodel.ProviderConfig) string {
 	if strings.TrimSpace(pc.BaseURL) != "" {
 		return strings.TrimSpace(pc.BaseURL)
 	}
@@ -814,7 +814,7 @@ func firstBaseURL(pc config.ProviderConfig) string {
 	return ""
 }
 
-func firstServerInstance(pc config.ProviderConfig) string {
+func firstServerInstance(pc providermodel.ProviderConfig) string {
 	if strings.TrimSpace(pc.ServerInstance) != "" {
 		return strings.TrimSpace(pc.ServerInstance)
 	}
@@ -826,7 +826,7 @@ func firstServerInstance(pc config.ProviderConfig) string {
 	return ""
 }
 
-func discoveryEndpoints(providerName string, pc config.ProviderConfig) []modelDiscoveryEndpoint {
+func discoveryEndpoints(providerName string, pc providermodel.ProviderConfig) []modelDiscoveryEndpoint {
 	if len(pc.Endpoints) > 0 {
 		out := make([]modelDiscoveryEndpoint, 0, len(pc.Endpoints))
 		for i, ep := range pc.Endpoints {
@@ -882,7 +882,7 @@ func discoveryEndpointSuffix(baseURL, serverInstance string) string {
 	return hex.EncodeToString(sum[:4])
 }
 
-func endpointNameForConfig(providerName, baseURL string, endpoints []config.ProviderEndpoint) string {
+func endpointNameForConfig(providerName, baseURL string, endpoints []providermodel.ProviderEndpoint) string {
 	if len(endpoints) > 0 {
 		for _, ep := range endpoints {
 			if trimmed := strings.TrimSpace(ep.Name); trimmed != "" {

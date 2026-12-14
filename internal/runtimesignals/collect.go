@@ -12,14 +12,10 @@ import (
 	"github.com/easel/fizeau/internal/harnesses"
 	"github.com/easel/fizeau/internal/harnesses/builtin"
 	"github.com/easel/fizeau/internal/provider/quotaheaders"
+	"github.com/easel/fizeau/internal/runtimeevidence"
 )
 
 const (
-	// RuntimeTTL is the default cache TTL for runtime signals (ADR-012 §2).
-	RuntimeTTL = 5 * time.Minute
-	// RuntimeRefreshDeadline bounds how long a runtime signal refresh may take.
-	RuntimeRefreshDeadline = 5 * time.Second
-
 	defaultWindowSize = 100
 	aliveCheckTimeout = 3 * time.Second
 )
@@ -138,15 +134,8 @@ func (s *Store) Collect(ctx context.Context, providerName string, cfg CollectInp
 	return sig, nil
 }
 
-// CacheSource returns the discoverycache.Source descriptor for a provider's
-// runtime signal. The file path resolves to runtime/<provider>.json.
 func CacheSource(providerName string) discoverycache.Source {
-	return discoverycache.Source{
-		Tier:            "runtime",
-		Name:            providerName,
-		TTL:             RuntimeTTL,
-		RefreshDeadline: RuntimeRefreshDeadline,
-	}
+	return runtimeevidence.CacheSource(providerName)
 }
 
 // Write serializes sig and stores it in M1's runtime cache tier. The cache
@@ -162,19 +151,8 @@ func Write(cache *discoverycache.Cache, sig Signal) error {
 	})
 }
 
-// ReadCached reads a Signal from M1's runtime cache for providerName.
-// Returns (nil, false) when the entry is absent or cannot be decoded.
 func ReadCached(cache *discoverycache.Cache, providerName string) (*Signal, bool) {
-	src := CacheSource(providerName)
-	result, err := cache.Read(src)
-	if err != nil || result.Data == nil {
-		return nil, false
-	}
-	var sig Signal
-	if err := json.Unmarshal(result.Data, &sig); err != nil {
-		return nil, false
-	}
-	return &sig, true
+	return runtimeevidence.ReadCached(cache, providerName)
 }
 
 // ---- per-provider-type collectors -------------------------------------------

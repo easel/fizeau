@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
 )
@@ -20,13 +19,13 @@ const (
 
 // Warmup is the public synchronous refresh entrypoint for callers that want
 // to keep the assembled snapshot fresh from a heartbeat.
-func Warmup(ctx context.Context, cfg *config.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, discovery Discovery) (ModelSnapshot, error) {
+func Warmup(ctx context.Context, cfg *Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, discovery Discovery) (ModelSnapshot, error) {
 	return RefreshModels(ctx, cfg, cat, cache, RefreshRouting, discovery, nil)
 }
 
 // RefreshModels synchronously rebuilds the snapshot after refreshing stale
 // cache-backed fields through the coordinated refresh path.
-func RefreshModels(ctx context.Context, cfg *config.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, scope RefreshScope, discovery Discovery, refreshSignal func(context.Context, string, string, string)) (ModelSnapshot, error) {
+func RefreshModels(ctx context.Context, cfg *Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, scope RefreshScope, discovery Discovery, refreshSignal func(context.Context, string, string, string)) (ModelSnapshot, error) {
 	switch scope {
 	case RefreshRouting:
 		return AssembleWithOptions(ctx, cfg, cat, cache, AssembleOptions{Discovery: discovery, Refresh: RefreshForce})
@@ -41,7 +40,7 @@ func RefreshModels(ctx context.Context, cfg *config.Config, cat *modelcatalog.Ca
 	}
 }
 
-func refreshRuntimeSignals(ctx context.Context, cfg *config.Config, cache *discoverycache.Cache, refreshSignal func(context.Context, string, string, string)) {
+func refreshRuntimeSignals(ctx context.Context, cfg *Config, cache *discoverycache.Cache, refreshSignal func(context.Context, string, string, string)) {
 	if ctx == nil || cfg == nil || cache == nil || refreshSignal == nil {
 		return
 	}

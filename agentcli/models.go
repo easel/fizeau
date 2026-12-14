@@ -193,7 +193,7 @@ func loadModelSnapshot(workDir string, refresh modelregistry.RefreshMode) (model
 		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cache := &discoverycache.Cache{Root: root}
-	snapshot, err := modelregistry.AssembleWithOptions(context.Background(), cfg, cat, cache, modelregistry.AssembleOptions{Discovery: modelregistry.Discovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, Refresh: refresh})
+	snapshot, err := modelregistry.AssembleWithOptions(context.Background(), &modelregistry.Config{Providers: cfg.Providers}, cat, cache, modelregistry.AssembleOptions{Discovery: modelregistry.Discovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, Refresh: refresh})
 	if err != nil {
 		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
 	}
@@ -214,7 +214,7 @@ var modelsRefreshExecutor = func(ctx context.Context, workDir string, scope mode
 		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cache := &discoverycache.Cache{Root: root}
-	snapshot, err := modelregistry.RefreshModels(ctx, cfg, cat, cache, scope, modelregistry.Discovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, func(ctx context.Context, name, providerType, baseURL string) {
+	snapshot, err := modelregistry.RefreshModels(ctx, &modelregistry.Config{Providers: cfg.Providers}, cat, cache, scope, modelregistry.Discovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, func(ctx context.Context, name, providerType, baseURL string) {
 		_, _ = runtimesignals.Warmup(ctx, cache, name, runtimesignals.CollectInput{Type: providerType, BaseURL: baseURL})
 	})
 	if err != nil {
@@ -566,7 +566,7 @@ func cmdCachePrune(workDir string) int {
 		return 1
 	}
 	cache := &discoverycache.Cache{Root: root}
-	if err := cache.Prune(modelregistry.ActiveSources(cfg)); err != nil {
+	if err := cache.Prune(modelregistry.ActiveSources(&modelregistry.Config{Providers: cfg.Providers})); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %s\n", err)
 		return 1
 	}

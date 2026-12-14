@@ -6,7 +6,7 @@ import (
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modeleligibility"
-	"github.com/easel/fizeau/internal/runtimesignals"
+	"github.com/easel/fizeau/internal/runtimeevidence"
 )
 
 const (
@@ -64,7 +64,7 @@ func attachRuntimeSignals(model KnownModel, cache *discoverycache.Cache) KnownMo
 	if cache == nil {
 		return model
 	}
-	sig, ok := runtimesignals.ReadCached(cache, model.Provider)
+	sig, ok := runtimeevidence.ReadCached(cache, model.Provider)
 	if !ok || sig == nil {
 		return model
 	}
@@ -138,16 +138,16 @@ func providerStatus(cache *discoverycache.Cache, providerName string) ModelStatu
 	if cache == nil {
 		return StatusAvailable
 	}
-	sig, ok := runtimesignals.ReadCached(cache, providerName)
+	sig, ok := runtimeevidence.ReadCached(cache, providerName)
 	if !ok || sig == nil {
 		return StatusAvailable
 	}
 	switch sig.Status {
-	case runtimesignals.StatusAvailable, runtimesignals.StatusDegraded:
+	case runtimeevidence.StatusAvailable, runtimeevidence.StatusDegraded:
 		return StatusAvailable
-	case runtimesignals.StatusExhausted:
+	case runtimeevidence.StatusExhausted:
 		return StatusRateLimited
-	case runtimesignals.StatusUnknown:
+	case runtimeevidence.StatusUnknown:
 		return StatusUnknown
 	default:
 		return StatusUnknown

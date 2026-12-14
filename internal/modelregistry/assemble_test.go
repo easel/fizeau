@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
+	"github.com/easel/fizeau/internal/providermodel"
 	"github.com/easel/fizeau/internal/runtimesignals"
 )
 
@@ -22,7 +22,7 @@ func TestAssembleFixtureIncludesDiscoveredProviderModels(t *testing.T) {
 	writeDiscoveryFixture(t, cache, "sindri-llamacpp", capturedAt, []string{"llama3-70b"})
 	writeDiscoveryFixture(t, cache, "vidar-ds4", capturedAt, []string{"deepseek-v4-flash", "gpt-5.4-mini"})
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"openrouter":      {Type: "openrouter", Billing: string(modelcatalog.BillingModelFixed)},
 		"sindri-llamacpp": {Type: "sindri-llamacpp", Billing: string(modelcatalog.BillingModelFixed)},
 		"vidar-ds4":       {Type: "vidar-ds4", Billing: string(modelcatalog.BillingModelFixed)},
@@ -59,7 +59,7 @@ func TestAssembleSuppressesCatalogOnlyModels(t *testing.T) {
 	t.Setenv("PATH", "")
 	cache := &discoverycache.Cache{Root: t.TempDir()}
 	writeDiscoveryFixture(t, cache, "openrouter", time.Now().UTC(), []string{"gpt-5.5"})
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"openrouter": {Type: "openrouter", Billing: string(modelcatalog.BillingModelFixed)},
 	}}
 	cat := loadTestCatalog(t)
@@ -92,7 +92,7 @@ func TestAssembleSnapshotIncludesRuntimeQuotaAndLatency(t *testing.T) {
 		RecordedAt:       capturedAt.Add(2 * time.Minute),
 	})
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"openrouter": {Type: "openrouter", Billing: string(modelcatalog.BillingModelFixed)},
 	}}
 	cat := loadTestCatalog(t)
@@ -132,7 +132,7 @@ func TestAssembleSnapshotFreshnessFields(t *testing.T) {
 		RecordedAt:       healthRecorded,
 	})
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"codex-subscription": {Type: "codex", Billing: string(modelcatalog.BillingModelSubscription)},
 	}}
 	cat := loadTestCatalog(t)
@@ -176,7 +176,7 @@ func TestAssembleSnapshotEffectiveCostAndActualCashSpend(t *testing.T) {
 	writeDiscoveryFixture(t, cache, "codex-subscription", capturedAt, []string{"gpt-5.5", "gpt-5.4-mini"})
 	writeDiscoveryFixture(t, cache, "openrouter", capturedAt, []string{"gpt-5.5"})
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"codex-subscription": {Type: "codex", Billing: string(modelcatalog.BillingModelSubscription)},
 		"openrouter":         {Type: "openrouter", Billing: string(modelcatalog.BillingModelPerToken)},
 	}}
@@ -227,10 +227,10 @@ func TestAssemblePreservesDistinctEndpointRowsForSameModel(t *testing.T) {
 	t.Setenv("PATH", "")
 	cache := &discoverycache.Cache{Root: t.TempDir()}
 	capturedAt := time.Date(2026, 5, 12, 11, 0, 0, 0, time.UTC)
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"studio": {
 			Type: "lmstudio",
-			Endpoints: []config.ProviderEndpoint{
+			Endpoints: []providermodel.ProviderEndpoint{
 				{
 					Name:           "vidar",
 					BaseURL:        "http://vidar:1234/v1",
@@ -295,7 +295,7 @@ func TestAssembleSubscriptionHarnessRetainsHarnessIdentity(t *testing.T) {
 	capturedAt := time.Date(2026, 5, 12, 12, 0, 0, 0, time.UTC)
 	writeDiscoveryFixture(t, cache, "claude-subscription", capturedAt, []string{"claude-sonnet-4-20250514"})
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"claude-subscription": {Type: "claude", Billing: string(modelcatalog.BillingModelSubscription)},
 	}}
 	cat := loadTestCatalog(t)

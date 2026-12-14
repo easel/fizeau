@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modelsnapshot"
+	"github.com/easel/fizeau/internal/providermodel"
 )
 
 func TestServiceConfigSnapshotParity(t *testing.T) {
@@ -21,12 +21,11 @@ func TestServiceConfigSnapshotParity(t *testing.T) {
 	writeSnapshotParityFixture(t, cache, "studio-beta", capturedAt, []string{"qwen3.5-27b"})
 	writeSnapshotParityFixture(t, cache, "claude-subscription", capturedAt, []string{"claude-sonnet-4-20250514"})
 
-	cfg := &config.Config{
-		Default: "studio",
-		Providers: map[string]config.ProviderConfig{
+	cfg := &Config{
+		Providers: map[string]providermodel.ProviderConfig{
 			"studio": {
 				Type: "lmstudio",
-				Endpoints: []config.ProviderEndpoint{
+				Endpoints: []providermodel.ProviderEndpoint{
 					{Name: "alpha", BaseURL: "http://alpha.example/v1", ServerInstance: "alpha"},
 					{Name: "beta", BaseURL: "http://beta.example/v1", ServerInstance: "beta"},
 				},
@@ -44,7 +43,7 @@ func TestServiceConfigSnapshotParity(t *testing.T) {
 		t.Fatalf("AssembleWithOptions: %v", err)
 	}
 	wantCfg := &modelsnapshot.Config{
-		Default: cfg.Default,
+		Default: "studio",
 		Providers: map[string]modelsnapshot.ProviderConfig{
 			"studio": {
 				Type: "lmstudio",
