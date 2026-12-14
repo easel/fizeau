@@ -5,13 +5,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // RefreshScheduler owns the single service-wide async refresh cadence across
 // registered QuotaHarness and AccountHarness implementations.
 type RefreshScheduler struct {
-	lookup  func(name string) harnesses.Harness
+	lookup  ProbeLookup
 	names   []string
 	clock   schedulerClock
 	primary *primaryQuotaRefreshCoordinator
@@ -54,12 +54,15 @@ type realTicker struct{ t *time.Ticker }
 func (r *realTicker) C() <-chan time.Time { return r.t.C }
 func (r *realTicker) Stop()               { r.t.Stop() }
 
+// ProbeLookup supplies the quota and account capabilities for a target.
+type ProbeLookup func(name string) (execmodel.QuotaProbe, execmodel.AccountProbe)
+
 // NewRefreshScheduler constructs a scheduler over the supplied harness names.
-func NewRefreshScheduler(lookup func(string) harnesses.Harness, names []string) *RefreshScheduler {
+func NewRefreshScheduler(lookup ProbeLookup, names []string) *RefreshScheduler {
 	return newRefreshScheduler(lookup, names, nil)
 }
 
-func newRefreshScheduler(lookup func(string) harnesses.Harness, names []string, clock schedulerClock) *RefreshScheduler {
+func newRefreshScheduler(lookup ProbeLookup, names []string, clock schedulerClock) *RefreshScheduler {
 	if clock == nil {
 		clock = realClock{}
 	}
@@ -94,18 +97,12 @@ func (s *RefreshScheduler) Start(parent context.Context) {
 
 	now := s.clock.Now()
 	for _, name := range s.names {
-		h := s.lookup(name)
-		if h == nil {
-			continue
-		}
-		qh, isQuota := h.(harnesses.QuotaHarness)
-		ah, isAccount := h.(harnesses.AccountHarness)
-
-		if isQuota {
+		qh, ah := s.lookup(name)
+		if qh != nil {
 			s.startQuotaTicker(name, qh, now)
 		}
-		if isAccount {
-			if !isQuota || ah.AccountFreshness() != qh.QuotaFreshness() {
+		if ah != nil {
+			if qh == nil || ah.AccountFreshness() != qh.QuotaFreshness() {
 				s.startAccountTicker(name, ah, now)
 			}
 		}
@@ -127,12 +124,12 @@ func (s *RefreshScheduler) Stop() {
 	s.wg.Wait()
 }
 
-func (s *RefreshScheduler) startQuotaTicker(name string, qh harnesses.QuotaHarness, now time.Time) {
+func (s *RefreshScheduler) startQuotaTicker(name string, qh execmodel.QuotaProbe, now time.Time) {
 	interval := qh.QuotaFreshness() / 2
 	if interval <= 0 {
 		return
 	}
-	if status, err := qh.QuotaStatus(s.ctx, now); err == nil && status.State == harnesses.QuotaUnavailable {
+	if status, err := qh.QuotaStatus(s.ctx, now); err == nil && status.State == execmodel.QuotaUnavailable {
 		s.wg.Add(1)
 		go func() {
 			defer s.wg.Done()
@@ -156,7 +153,7 @@ func (s *RefreshScheduler) startQuotaTicker(name string, qh harnesses.QuotaHarne
 	}()
 }
 
-func (s *RefreshScheduler) maybeRefreshQuota(name string, qh harnesses.QuotaHarness) {
+func (s *RefreshScheduler) maybeRefreshQuota(name string, qh execmodel.QuotaProbe) {
 	defer s.notifyTick(name)
 
 	now := s.clock.Now()
@@ -164,7 +161,7 @@ func (s *RefreshScheduler) maybeRefreshQuota(name string, qh harnesses.QuotaHarn
 	if err != nil {
 		return
 	}
-	if status.State == harnesses.QuotaUnavailable {
+	if status.State == execmodel.QuotaUnavailable {
 		_, _ = qh.RefreshQuota(s.ctx)
 		return
 	}
@@ -174,7 +171,7 @@ func (s *RefreshScheduler) maybeRefreshQuota(name string, qh harnesses.QuotaHarn
 	_, _ = qh.RefreshQuota(s.ctx)
 }
 
-func (s *RefreshScheduler) startAccountTicker(name string, ah harnesses.AccountHarness, now time.Time) {
+func (s *RefreshScheduler) startAccountTicker(name string, ah execmodel.AccountProbe, now time.Time) {
 	interval := ah.AccountFreshness() / 2
 	if interval <= 0 {
 		return
@@ -203,7 +200,7 @@ func (s *RefreshScheduler) startAccountTicker(name string, ah harnesses.AccountH
 	}()
 }
 
-func (s *RefreshScheduler) maybeRefreshAccount(name string, ah harnesses.AccountHarness) {
+func (s *RefreshScheduler) maybeRefreshAccount(name string, ah execmodel.AccountProbe) {
 	defer s.notifyTick(name)
 
 	now := s.clock.Now()

@@ -13,6 +13,7 @@ import (
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/harnesses"
 	"github.com/easel/fizeau/internal/routehealth"
+	"github.com/easel/fizeau/internal/serviceimpl"
 )
 
 const defaultQuotaRefreshDebounce = 15 * time.Minute
@@ -687,7 +688,7 @@ func installPrimaryQuotaRefreshSchedulerForTest(t *testing.T, svc *service) {
 	t.Helper()
 	// These tests exercise the primary compatibility path in isolation. The
 	// generic freshness-derived cadence has its own routehealth tests.
-	svc.refreshScheduler = routehealth.NewRefreshScheduler(svc.harnessByName, nil)
+	svc.refreshScheduler = routehealth.NewRefreshScheduler(serviceimpl.LegacyProbeLookup(svc.harnessByName), nil)
 	policy := routehealth.DefaultPrimaryQuotaRefreshPolicy()
 	if svc.opts.QuotaRefreshDebounce > 0 {
 		policy.Debounce = svc.opts.QuotaRefreshDebounce

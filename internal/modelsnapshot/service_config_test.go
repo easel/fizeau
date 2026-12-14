@@ -47,7 +47,7 @@ func TestAssembleWithOptionsProjectsDiscoveryCatalogAndRuntimeFreshness(t *testi
 		t.Fatalf("load catalog: %v", err)
 	}
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestAssembleWithOptionsRedactsProviderSecrets(t *testing.T) {
 		},
 	}
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, nil, cache, AssembleOptions{Refresh: RefreshForce})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, nil, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshForce})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions: %v", err)
 	}

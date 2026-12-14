@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/easel/fizeau/internal/execmodel"
 	"github.com/easel/fizeau/internal/harnesses"
 	"github.com/easel/fizeau/internal/harnesses/harnesstest"
 )
@@ -107,12 +108,12 @@ func TestRefreshScheduler_Debounces(t *testing.T) {
 	qh.SetQuotaFreshness(freshness)
 
 	notify := make(chan string, 8)
-	sched := newRefreshScheduler(func(name string) harnesses.Harness {
+	sched := newRefreshScheduler(testProbeLookup(func(name string) harnesses.Harness {
 		if name == "synth" {
 			return qh
 		}
 		return nil
-	}, []string{"synth"}, clock)
+	}), []string{"synth"}, clock)
 	sched.tickNotify = notify
 
 	sched.Start(context.Background())
@@ -171,7 +172,7 @@ func TestRefreshScheduler_StartupKickoff(t *testing.T) {
 		return nil
 	}
 
-	sched := newRefreshScheduler(lookup, []string{"cold", "warm", "coldacct"}, clock)
+	sched := newRefreshScheduler(testProbeLookup(lookup), []string{"cold", "warm", "coldacct"}, clock)
 	sched.Start(context.Background())
 	t.Cleanup(sched.Stop)
 
@@ -210,12 +211,12 @@ func TestRefreshScheduler_SingleFlight(t *testing.T) {
 	qh.SetProbeLatch(latch)
 
 	notify := make(chan string, 1)
-	sched := newRefreshScheduler(func(name string) harnesses.Harness {
+	sched := newRefreshScheduler(testProbeLookup(func(name string) harnesses.Harness {
 		if name == "synth" {
 			return qh
 		}
 		return nil
-	}, []string{"synth"}, clock)
+	}), []string{"synth"}, clock)
 	sched.tickNotify = notify
 	sched.Start(context.Background())
 	t.Cleanup(sched.Stop)
@@ -254,12 +255,12 @@ func TestRefreshScheduler_StopCancelsTickers(t *testing.T) {
 	}, nil)
 	qh.SetQuotaFreshness(freshness)
 
-	sched := newRefreshScheduler(func(name string) harnesses.Harness {
+	sched := newRefreshScheduler(testProbeLookup(func(name string) harnesses.Harness {
 		if name == "synth" {
 			return qh
 		}
 		return nil
-	}, []string{"synth"}, clock)
+	}), []string{"synth"}, clock)
 
 	sched.Start(context.Background())
 	sched.Stop()
@@ -292,12 +293,12 @@ func TestRefreshScheduler_AccountTickerSkippedWhenSameCadence(t *testing.T) {
 	combo.quota.SetQuotaFreshness(freshness)
 
 	notify := make(chan string, 8)
-	sched := newRefreshScheduler(func(name string) harnesses.Harness {
+	sched := newRefreshScheduler(testProbeLookup(func(name string) harnesses.Harness {
 		if name == "combo" {
 			return combo
 		}
 		return nil
-	}, []string{"combo"}, clock)
+	}), []string{"combo"}, clock)
 	sched.tickNotify = notify
 	sched.Start(context.Background())
 	t.Cleanup(sched.Stop)
@@ -352,4 +353,13 @@ func (h *comboHarness) RefreshAccount(ctx context.Context) (harnesses.AccountSna
 
 func (h *comboHarness) AccountFreshness() time.Duration {
 	return h.account.AccountFreshness()
+}
+
+func testProbeLookup(lookup func(string) harnesses.Harness) ProbeLookup {
+	return func(name string) (execmodel.QuotaProbe, execmodel.AccountProbe) {
+		h := lookup(name)
+		quota, _ := h.(execmodel.QuotaProbe)
+		account, _ := h.(execmodel.AccountProbe)
+		return quota, account
+	}
 }

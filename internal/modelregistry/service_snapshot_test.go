@@ -39,7 +39,7 @@ func TestServiceConfigSnapshotParity(t *testing.T) {
 	}
 	cat := loadTestCatalog(t)
 
-	got, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	got, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestServiceConfigSnapshotParity(t *testing.T) {
 			},
 		},
 	}
-	want, err := modelsnapshot.AssembleWithOptions(context.Background(), wantCfg, cat, cache, modelsnapshot.AssembleOptions{Refresh: modelsnapshot.RefreshNone})
+	want, err := modelsnapshot.AssembleWithOptions(context.Background(), wantCfg, cat, cache, modelsnapshot.AssembleOptions{Discovery: testDiscovery, Refresh: modelsnapshot.RefreshNone})
 	if err != nil {
 		t.Fatalf("modelsnapshot.AssembleWithOptions: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestServiceConfigSnapshotRedactsSecrets(t *testing.T) {
 	}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := modelsnapshot.AssembleWithOptions(context.Background(), cfg, cat, cache, modelsnapshot.AssembleOptions{Refresh: modelsnapshot.RefreshForce})
+	snapshot, err := modelsnapshot.AssembleWithOptions(context.Background(), cfg, cat, cache, modelsnapshot.AssembleOptions{Discovery: testDiscovery, Refresh: modelsnapshot.RefreshForce})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions: %v", err)
 	}

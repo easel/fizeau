@@ -8,6 +8,7 @@ import (
 
 	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
+	"github.com/easel/fizeau/internal/endpoint"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modeleligibility"
 )
@@ -30,8 +31,13 @@ const (
 	RefreshIfStale
 )
 
+// Discovery supplies model evidence adapters.
+type Discovery = endpoint.Discovery
+
 // AssembleOptions controls snapshot assembly behavior.
 type AssembleOptions struct {
+	Discovery Discovery
+
 	Refresh RefreshMode
 }
 

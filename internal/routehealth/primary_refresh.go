@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 const (
@@ -138,7 +138,7 @@ func newPrimaryQuotaRefreshState() *primaryQuotaRefreshState {
 var processPrimaryQuotaRefreshState = newPrimaryQuotaRefreshState()
 
 type primaryQuotaRefreshCoordinator struct {
-	lookup func(string) harnesses.Harness
+	lookup ProbeLookup
 	clock  schedulerClock
 	state  *primaryQuotaRefreshState
 	after  func(time.Duration) <-chan time.Time
@@ -158,7 +158,7 @@ type primaryQuotaRefreshCoordinator struct {
 	wg         sync.WaitGroup
 }
 
-func newPrimaryQuotaRefreshCoordinator(lookup func(string) harnesses.Harness, clock schedulerClock, state *primaryQuotaRefreshState) *primaryQuotaRefreshCoordinator {
+func newPrimaryQuotaRefreshCoordinator(lookup ProbeLookup, clock schedulerClock, state *primaryQuotaRefreshState) *primaryQuotaRefreshCoordinator {
 	return &primaryQuotaRefreshCoordinator{
 		lookup: lookup,
 		clock:  clock,
@@ -322,8 +322,8 @@ func (c *primaryQuotaRefreshCoordinator) cacheStatusWithDebounce(ctx context.Con
 	if ctx.Err() != nil || c.lookup == nil {
 		return PrimaryQuotaCacheStatus{}
 	}
-	qh, ok := c.lookup(name).(harnesses.QuotaHarness)
-	if !ok {
+	qh, _ := c.lookup(name)
+	if qh == nil {
 		return PrimaryQuotaCacheStatus{}
 	}
 	now := c.clock.Now()
@@ -334,16 +334,16 @@ func (c *primaryQuotaRefreshCoordinator) cacheStatusWithDebounce(ctx context.Con
 
 	switch name {
 	case "claude":
-		if status.State == harnesses.QuotaUnavailable {
+		if status.State == execmodel.QuotaUnavailable {
 			return PrimaryQuotaCacheStatus{NeedsRefresh: true}
 		}
 		stale := !status.CapturedAt.IsZero() && now.Sub(status.CapturedAt) >= debounce
 		return PrimaryQuotaCacheStatus{NeedsRefresh: stale, Usable: !stale}
 	case "codex":
-		if status.State == harnesses.QuotaUnavailable {
+		if status.State == execmodel.QuotaUnavailable {
 			return PrimaryQuotaCacheStatus{NeedsRefresh: true}
 		}
-		usable := status.Fresh && status.RoutingPreference == harnesses.RoutingPreferenceAvailable
+		usable := status.Fresh && status.RoutingPreference == execmodel.RoutingPreferenceAvailable
 		return PrimaryQuotaCacheStatus{NeedsRefresh: !usable, Usable: usable}
 	default:
 		return PrimaryQuotaCacheStatus{}
@@ -419,8 +419,8 @@ func (c *primaryQuotaRefreshCoordinator) refreshWithPolicy(ctx context.Context, 
 	if name != "claude" && name != "codex" {
 		return
 	}
-	qh, ok := c.lookup(name).(harnesses.QuotaHarness)
-	if !ok {
+	qh, _ := c.lookup(name)
+	if qh == nil {
 		return
 	}
 	if name == "claude" {

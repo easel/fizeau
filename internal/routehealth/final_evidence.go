@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // FinalEvidenceMode controls whether a harness final may infer route-health
@@ -24,7 +24,7 @@ const (
 // evidence. Successful finals are admitted without a failure class. Failed
 // finals require a stable typed class unless legacy text inference is
 // explicitly enabled. Unknown modes reject all finals.
-func AttemptFromFinal(final harnesses.FinalData, mode FinalEvidenceMode) (Attempt, bool) {
+func AttemptFromFinal(final execmodel.FinalData, mode FinalEvidenceMode) (Attempt, bool) {
 	if mode != FinalEvidenceTypedOnly && mode != FinalEvidenceAllowLegacyText {
 		return Attempt{}, false
 	}

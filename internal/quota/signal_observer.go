@@ -4,14 +4,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/provider/quotaheaders"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 const signalExhaustionFallback = time.Minute
 
 // NewSignalObserver returns an observer that projects provider quota-header
 // signals into store. Inconclusive signals preserve the current state.
-func NewSignalObserver(store *StateStore, provider string, now func() time.Time) func(quotaheaders.Signal) {
+func NewSignalObserver(store *StateStore, provider string, now func() time.Time) func(execmodel.QuotaSignal) {
 	provider = strings.TrimSpace(provider)
 	if store == nil || provider == "" {
 		return nil
@@ -20,7 +20,7 @@ func NewSignalObserver(store *StateStore, provider string, now func() time.Time)
 		now = time.Now
 	}
 
-	return func(signal quotaheaders.Signal) {
+	return func(signal execmodel.QuotaSignal) {
 		observedAt := now()
 		exhausted, retryAfter := signal.IsExhausted(observedAt)
 		if exhausted {

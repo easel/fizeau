@@ -13,6 +13,7 @@ import (
 	"github.com/easel/fizeau/internal/compaction"
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/modelcatalog"
+	"github.com/easel/fizeau/internal/modelmatch"
 	oaiProvider "github.com/easel/fizeau/internal/provider/openai"
 	"github.com/easel/fizeau/internal/session"
 	"github.com/easel/fizeau/internal/skill"
@@ -94,7 +95,7 @@ func RankModels(candidates []string, knownModels map[string]string, pattern stri
 }
 
 func NormalizeModelID(requested string, catalog []string) (string, error) {
-	return oaiProvider.NormalizeModelID(requested, catalog)
+	return modelmatch.NormalizeModelID(requested, catalog)
 }
 
 // Session log inspection.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/provider/utilization"
+	endpointmodel "github.com/easel/fizeau/internal/endpoint"
 	"github.com/easel/fizeau/internal/routing"
 )
 
@@ -113,13 +113,13 @@ func (s *StickyState) ApplyStickyLease(now time.Time, req StickyRequest) StickyD
 
 // RecordUtilization retains the latest provider endpoint/model utilization
 // sample for routing and public evidence projection.
-func (s *StickyState) RecordUtilization(provider, endpoint, model string, sample utilization.EndpointUtilization) {
+func (s *StickyState) RecordUtilization(provider, endpoint, model string, sample endpointmodel.EndpointUtilization) {
 	s.utilizationStore().Record(provider, endpoint, model, sample)
 }
 
 // UtilizationSample returns the latest provider endpoint/model utilization
 // sample, including the provider-wide fallback owned by the utilization store.
-func (s *StickyState) UtilizationSample(provider, endpoint, model string) (utilization.EndpointUtilization, bool) {
+func (s *StickyState) UtilizationSample(provider, endpoint, model string) (endpointmodel.EndpointUtilization, bool) {
 	return s.utilizationStore().Sample(provider, endpoint, model)
 }
 

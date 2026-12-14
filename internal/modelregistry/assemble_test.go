@@ -29,7 +29,7 @@ func TestAssembleFixtureIncludesDiscoveredProviderModels(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("Assemble() error = %v", err)
 	}
@@ -64,7 +64,7 @@ func TestAssembleSuppressesCatalogOnlyModels(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("Assemble() error = %v", err)
 	}
@@ -97,7 +97,7 @@ func TestAssembleSnapshotIncludesRuntimeQuotaAndLatency(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("Assemble() error = %v", err)
 	}
@@ -137,7 +137,7 @@ func TestAssembleSnapshotFreshnessFields(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("Assemble() error = %v", err)
 	}
@@ -182,7 +182,7 @@ func TestAssembleSnapshotEffectiveCostAndActualCashSpend(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("Assemble() error = %v", err)
 	}
@@ -250,7 +250,7 @@ func TestAssemblePreservesDistinctEndpointRowsForSameModel(t *testing.T) {
 		writeDiscoveryFixture(t, cache, endpointSourceName("studio", endpoint.Name, endpoint.BaseURL, endpoint.ServerInstance), capturedAt, fixtureModels)
 	}
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions() error = %v", err)
 	}
@@ -300,7 +300,7 @@ func TestAssembleSubscriptionHarnessRetainsHarnessIdentity(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	if err != nil {
 		t.Fatalf("AssembleWithOptions() error = %v", err)
 	}

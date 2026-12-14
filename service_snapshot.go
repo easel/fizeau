@@ -6,6 +6,7 @@ import (
 
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modelsnapshot"
+	"github.com/easel/fizeau/internal/serviceimpl"
 )
 
 func assembleModelSnapshotFromServiceConfig(ctx context.Context, sc ServiceConfig, cat *modelcatalog.Catalog, cacheRoot string) (modelsnapshot.ModelSnapshot, error) {
@@ -13,6 +14,7 @@ func assembleModelSnapshotFromServiceConfig(ctx context.Context, sc ServiceConfi
 }
 
 func assembleModelSnapshotFromServiceConfigWithOptions(ctx context.Context, sc ServiceConfig, cat *modelcatalog.Catalog, cacheRoot string, opts modelsnapshot.AssembleOptions) (modelsnapshot.ModelSnapshot, error) {
+	opts.Discovery = serviceimpl.ModelDiscovery()
 	return modelsnapshot.AssembleServiceConfigWithOptions(ctx, serviceConfigToModelSnapshotConfig(sc), cat, cacheRoot, opts)
 }
 

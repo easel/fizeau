@@ -1,7 +1,5 @@
 package core
 
-import "github.com/easel/fizeau/internal/modelcatalog"
-
 // ModelPricing holds per-million-token costs for a model.
 type ModelPricing struct {
 	InputPerMTok   float64 `json:"input_per_mtok"`
@@ -58,22 +56,4 @@ func (pt PricingTable) EstimateCostWithCache(model string, inputTokens, outputTo
 	cacheReadCost := float64(cacheReadTokens) / 1_000_000 * pricing.CacheReadPerM
 	cacheWriteCost := float64(cacheWriteTokens) / 1_000_000 * pricing.CacheWritePerM
 	return inputCost + outputCost + cacheReadCost + cacheWriteCost
-}
-
-// LoadCatalogPricing builds a PricingTable from catalog pricing data.
-// Entries from the catalog supplement DefaultPricing; catalog values take precedence.
-func LoadCatalogPricing(cat *modelcatalog.Catalog) PricingTable {
-	result := make(PricingTable)
-	for modelID, p := range DefaultPricing {
-		result[modelID] = p
-	}
-	for modelID, cp := range cat.PricingFor() {
-		result[modelID] = ModelPricing{
-			InputPerMTok:   cp.InputPerMTok,
-			OutputPerMTok:  cp.OutputPerMTok,
-			CacheReadPerM:  cp.CacheReadPerM,
-			CacheWritePerM: cp.CacheWritePerM,
-		}
-	}
-	return result
 }

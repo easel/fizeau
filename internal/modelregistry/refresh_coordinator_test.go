@@ -56,7 +56,7 @@ func TestAssembleRefreshBackgroundCoalescesStaleRequests(t *testing.T) {
 	cat := loadTestCatalog(t)
 
 	start := time.Now()
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "stale-model", snapshot.Models[0].ID)
@@ -68,7 +68,7 @@ func TestAssembleRefreshBackgroundCoalescesStaleRequests(t *testing.T) {
 		t.Fatal("expected background refresh to reach /v1/models")
 	}
 
-	second, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	second, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, second.Models, 1)
 	require.Equal(t, "stale-model", second.Models[0].ID)
@@ -79,7 +79,7 @@ func TestAssembleRefreshBackgroundCoalescesStaleRequests(t *testing.T) {
 
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 		require.NoError(t, err)
 		if len(fresh.Models) == 1 && fresh.Models[0].ID == "fresh-model" {
 			return
@@ -124,7 +124,7 @@ func TestAssembleRefreshFailureRecordsRefreshFailedAndDoesNotRetryImmediately(t 
 	}}
 	cat := loadTestCatalog(t)
 
-	first, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	first, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, first.Models, 1)
 	require.Equal(t, "stale-model", first.Models[0].ID)
@@ -135,7 +135,7 @@ func TestAssembleRefreshFailureRecordsRefreshFailedAndDoesNotRetryImmediately(t 
 		return stateErr == nil && state.Failed
 	}, 2*time.Second, 10*time.Millisecond)
 
-	second, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	second, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, second.Models, 1)
 	require.Equal(t, "stale-model", second.Models[0].ID)
@@ -177,7 +177,7 @@ func TestAssembleRefreshForceAdvancesCapturedAt(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshForce})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshForce})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "fresh-model", snapshot.Models[0].ID)
@@ -215,7 +215,7 @@ func TestAssembleLuceboxRefreshReadsProps(t *testing.T) {
 	}}
 	cat := loadTestCatalog(t)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshForce})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshForce})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "luce-dflash", snapshot.Models[0].ID)
@@ -266,7 +266,7 @@ func TestRefreshModelsWarmupUsesLocks(t *testing.T) {
 
 	firstErr := make(chan error, 1)
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, cache)
+		_, err := Warmup(context.Background(), cfg, cat, cache, testDiscovery)
 		firstErr <- err
 	}()
 
@@ -278,7 +278,7 @@ func TestRefreshModelsWarmupUsesLocks(t *testing.T) {
 
 	secondErr := make(chan error, 1)
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, cache)
+		_, err := Warmup(context.Background(), cfg, cat, cache, testDiscovery)
 		secondErr <- err
 	}()
 
@@ -289,7 +289,7 @@ func TestRefreshModelsWarmupUsesLocks(t *testing.T) {
 	require.NoError(t, <-firstErr)
 	require.NoError(t, <-secondErr)
 
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "warm-model", snapshot.Models[0].ID)

@@ -97,9 +97,9 @@ func newPrimaryRefreshTestScheduler(
 	policy PrimaryQuotaRefreshPolicy,
 	harnessByName map[string]harnesses.Harness,
 ) *RefreshScheduler {
-	scheduler := newRefreshScheduler(func(name string) harnesses.Harness {
+	scheduler := newRefreshScheduler(testProbeLookup(func(name string) harnesses.Harness {
 		return harnessByName[name]
-	}, nil, clock)
+	}), nil, clock)
 	scheduler.primary.state = state
 	scheduler.ConfigurePrimaryQuotaRefresh(policy)
 	return scheduler

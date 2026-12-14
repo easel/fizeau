@@ -1166,7 +1166,7 @@ func New(opts ServiceOptions) (FizeauService, error) {
 		primaryRefreshPolicy.StartupWait = opts.QuotaRefreshStartupWait
 	}
 	primaryRefreshPolicy.Interval = opts.QuotaRefreshInterval
-	svc.refreshScheduler = routehealth.NewRefreshScheduler(svc.harnessByName, svc.registry.Names())
+	svc.refreshScheduler = routehealth.NewRefreshScheduler(serviceimpl.LegacyProbeLookup(svc.harnessByName), svc.registry.Names())
 	svc.refreshScheduler.ConfigurePrimaryQuotaRefresh(primaryRefreshPolicy)
 	svc.refreshScheduler.Start(startupCtx)
 	svc.startQuotaRecoveryProbeLoop()

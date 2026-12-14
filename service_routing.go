@@ -932,7 +932,7 @@ func (s *service) routingInputs(ctx context.Context, cat *modelcatalog.Catalog, 
 		st := statusByName[name]
 		entry := routingHarnessEntryFromMetadata(name, cfg, st)
 
-		if qs, ok := quotaimpl.SubscriptionForHarness(name, time.Now()); ok {
+		if qs, ok := quotaimpl.SubscriptionForHarness(name, time.Now(), serviceimpl.LegacyQuotaProbe(name)); ok {
 			entry.QuotaOK = qs.OK
 			entry.QuotaStale = qs.Present && !qs.Fresh
 			// Fail-open contract: a subscription harness is hard-gated ONLY on

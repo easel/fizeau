@@ -65,7 +65,7 @@ func TestRefreshStorm(t *testing.T) {
 
 	started := make(chan error, 2)
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, leaderCache)
+		_, err := Warmup(context.Background(), cfg, cat, leaderCache, testDiscovery)
 		started <- err
 	}()
 
@@ -79,7 +79,7 @@ func TestRefreshStorm(t *testing.T) {
 	// the active marker-owned refresh. Once waiterJoined fires, releasing the
 	// server can only produce one live /v1/models request for the burst.
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, waiterCache)
+		_, err := Warmup(context.Background(), cfg, cat, waiterCache, testDiscovery)
 		started <- err
 	}()
 
