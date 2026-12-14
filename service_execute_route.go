@@ -20,12 +20,13 @@ func (s *service) resolveExecuteRouteInternal(ctx context.Context, req ServiceEx
 
 	decision, failure := serviceimpl.ResolveExecuteRoute(ctx, serviceimpl.ExecuteRouteInput{
 		Request: serviceimpl.ExecuteRouteRequest{
-			Harness:   req.Harness,
-			Provider:  req.Provider,
-			Model:     req.Model,
-			Policy:    req.Policy,
-			Reasoning: string(req.Reasoning),
-			MinPower:  req.MinPower,
+			Harness:         req.Harness,
+			Provider:        req.Provider,
+			Model:           req.Model,
+			ModelProvenance: req.ModelProvenance,
+			Policy:          req.Policy,
+			Reasoning:       string(req.Reasoning),
+			MinPower:        req.MinPower,
 		},
 		Harnesses:        s.registry,
 		Providers:        providers,
@@ -77,6 +78,7 @@ func executeRouteRequest(req ServiceExecuteRequest) RouteRequest {
 	return RouteRequest{
 		Policy:                req.Policy,
 		Model:                 req.Model,
+		ModelProvenance:       req.ModelProvenance,
 		Provider:              req.Provider,
 		Harness:               req.Harness,
 		Reasoning:             req.Reasoning,
@@ -113,13 +115,14 @@ func serviceImplExecuteRouteDecision(decision *RouteDecision) serviceimpl.Execut
 		return serviceimpl.ExecuteRouteDecision{}
 	}
 	return serviceimpl.ExecuteRouteDecision{
-		Harness:        decision.Harness,
-		Provider:       decision.Provider,
-		ServerInstance: decision.ServerInstance,
-		Endpoint:       decision.Endpoint,
-		Model:          decision.Model,
-		Reason:         decision.Reason,
-		Power:          decision.Power,
+		Harness:         decision.Harness,
+		Provider:        decision.Provider,
+		ServerInstance:  decision.ServerInstance,
+		Endpoint:        decision.Endpoint,
+		Model:           decision.Model,
+		ModelProvenance: decision.ModelProvenance,
+		Reason:          decision.Reason,
+		Power:           decision.Power,
 	}
 }
 
@@ -132,6 +135,7 @@ func applyServiceImplExecuteRouteDecision(result *RouteDecision, decision servic
 	result.ServerInstance = decision.ServerInstance
 	result.Endpoint = decision.Endpoint
 	result.Model = decision.Model
+	result.ModelProvenance = decision.ModelProvenance
 	result.Reason = decision.Reason
 	result.Power = decision.Power
 }

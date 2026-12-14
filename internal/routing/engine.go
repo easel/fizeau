@@ -20,6 +20,7 @@ import (
 type Request struct {
 	Policy             string // "cheap" | "default" | "smart" | "air-gapped"
 	Model              string // exact concrete model pin
+	ModelProvenance    modelcatalog.ModelProvenance
 	Provider           string // exact provider pin; constrains routing to one provider identity
 	Harness            string // hard preference; constrains routing to one harness
 	Reasoning          string // public reasoning scalar
@@ -249,13 +250,14 @@ const (
 // Decision is the routing engine's output: the picked candidate plus the
 // full ranked list (including rejected ones with rejection reasons).
 type Decision struct {
-	Harness        string
-	Provider       string
-	Endpoint       string
-	ServerInstance string
-	Model          string
-	Reason         string
-	Candidates     []Candidate
+	Harness         string
+	Provider        string
+	Endpoint        string
+	ServerInstance  string
+	Model           string
+	ModelProvenance modelcatalog.ModelProvenance
+	Reason          string
+	Candidates      []Candidate
 }
 
 // Candidate is one ranked routing option.
@@ -893,13 +895,14 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 				)
 			}
 			return &Decision{
-				Harness:        out[i].Harness,
-				Provider:       out[i].Provider,
-				Endpoint:       out[i].Endpoint,
-				ServerInstance: out[i].ServerInstance,
-				Model:          out[i].Model,
-				Reason:         fmt.Sprintf("policy=%s; score=%.1f", req.Policy, out[i].Score),
-				Candidates:     out,
+				Harness:         out[i].Harness,
+				Provider:        out[i].Provider,
+				Endpoint:        out[i].Endpoint,
+				ServerInstance:  out[i].ServerInstance,
+				Model:           out[i].Model,
+				ModelProvenance: decisionModelProvenance(req, out[i]),
+				Reason:          fmt.Sprintf("policy=%s; score=%.1f", req.Policy, out[i].Score),
+				Candidates:      out,
 			}, nil
 		}
 	}
@@ -933,6 +936,22 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 	}
 
 	return &Decision{Candidates: out}, noViableCandidateError(req, len(out))
+}
+
+func decisionModelProvenance(req Request, selected Candidate) modelcatalog.ModelProvenance {
+	if selected.Model == "" {
+		return ""
+	}
+	if req.Model != "" {
+		if canonicalizeModelKey(req.Model) == canonicalizeModelKey(selected.Model) {
+			return modelcatalog.NormalizeRequestedProvenance(req.Model, req.ModelProvenance)
+		}
+		return modelcatalog.ModelProvenanceFuzzy
+	}
+	if req.Policy == "" && req.MinPower == 0 && req.MaxPower == 0 {
+		return modelcatalog.ModelProvenanceConfigDefault
+	}
+	return modelcatalog.ModelProvenanceRouted
 }
 
 func hasAnyEligible(ranked []rankedCandidate) bool {

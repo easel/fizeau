@@ -11,15 +11,17 @@ import (
 
 // ModelConstraintRequest is the API-neutral view of an explicit model pin.
 type ModelConstraintRequest struct {
-	Harness  string
-	Provider string
-	Model    string
+	Harness    string
+	Provider   string
+	Model      string
+	Provenance modelcatalog.ModelProvenance
 }
 
 // ModelConstraintResult contains either the resolved model or the candidate
 // evidence considered when resolution failed.
 type ModelConstraintResult struct {
 	Model      string
+	Provenance modelcatalog.ModelProvenance
 	Candidates []string
 }
 
@@ -68,18 +70,18 @@ func ResolveModelConstraint(req ModelConstraintRequest, in routing.Inputs, cat *
 	}
 
 	concreteCandidates := collectConcreteModelCandidates(req.Harness, req.Provider, req.Model, in, cat)
-	if resolved, err := resolveSingleModelMatch(req.Model, concreteCandidates); err != nil {
+	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, concreteCandidates); err != nil {
 		return ModelConstraintResult{Candidates: cloneModelCandidates(concreteCandidates)}, err
 	} else if resolved != "" {
-		return ModelConstraintResult{Model: resolved}, nil
+		return ModelConstraintResult{Model: resolved, Provenance: prov}, nil
 	}
 
 	defaultCandidates := collectDefaultModelCandidates(req.Harness, req.Provider, in)
 	evidence := append(cloneModelCandidates(concreteCandidates), defaultCandidates...)
-	if resolved, err := resolveSingleModelMatch(req.Model, defaultCandidates); err != nil {
+	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, defaultCandidates); err != nil {
 		return ModelConstraintResult{Candidates: evidence}, err
 	} else if resolved != "" {
-		return ModelConstraintResult{Model: resolved}, nil
+		return ModelConstraintResult{Model: resolved, Provenance: prov}, nil
 	}
 
 	return ModelConstraintResult{Candidates: evidence}, &ModelConstraintError{
@@ -191,24 +193,24 @@ func collectDefaultModelCandidates(reqHarness, reqProvider string, in routing.In
 	return out
 }
 
-func resolveSingleModelMatch(reqModel string, candidates []string) (string, error) {
+func resolveSingleModelMatch(reqModel string, reqProv modelcatalog.ModelProvenance, candidates []string) (string, modelcatalog.ModelProvenance, error) {
 	// A provider-qualified model ID is an identity, not a fuzzy alias. In
 	// particular, modelmatch.CanonicalKey intentionally removes the namespace
 	// before performing its compatibility matching. Without this exact pass,
 	// openai/gpt-5.6-terra also matches openai/gpt-5.6-terra-pro and turns an
 	// otherwise unambiguous caller pin into an ambiguity.
 	if exact := exactModelIdentityMatch(reqModel, candidates); exact != "" {
-		return exact, nil
+		return exact, modelcatalog.NormalizeRequestedProvenance(reqModel, reqProv), nil
 	}
 
 	matches := modelmatch.Match(reqModel, candidates)
 	switch len(matches) {
 	case 0:
-		return "", nil
+		return "", "", nil
 	case 1:
-		return matches[0], nil
+		return matches[0], modelcatalog.ModelProvenanceFuzzy, nil
 	default:
-		return "", &ModelConstraintError{
+		return "", "", &ModelConstraintError{
 			Kind:       ModelConstraintErrorAmbiguous,
 			Model:      reqModel,
 			Candidates: cloneModelCandidates(matches),

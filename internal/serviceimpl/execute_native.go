@@ -13,6 +13,7 @@ import (
 	"github.com/easel/fizeau/internal/compaction"
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 const (
@@ -40,6 +41,7 @@ type NativeDecision struct {
 	Provider              string
 	ServerInstance        string
 	Model                 string
+	ModelProvenance       modelcatalog.ModelProvenance
 	SelectedContextWindow int
 	SelectedContextSource string
 	Candidates            []NativeRouteCandidate
@@ -60,8 +62,10 @@ type NativeRequest struct {
 	Prompt                    string
 	SystemPrompt              string
 	Model                     string
+	ModelProvenance           modelcatalog.ModelProvenance
 	Provider                  string
 	Harness                   string
+	Catalog                   *modelcatalog.Catalog
 	WorkDir                   string
 	Temperature               *float32
 	TopP                      *float64

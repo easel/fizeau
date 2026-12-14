@@ -18,25 +18,27 @@ const defaultExecuteQuotaRecoveryFallback = 5 * time.Minute
 // ExecuteRouteRequest is the API-neutral subset of a public execute request
 // used to resolve its concrete route.
 type ExecuteRouteRequest struct {
-	Harness   string
-	Provider  string
-	Model     string
-	Policy    string
-	Reasoning string
-	MinPower  int
+	Harness         string
+	Provider        string
+	Model           string
+	ModelProvenance modelcatalog.ModelProvenance
+	Policy          string
+	Reasoning       string
+	MinPower        int
 }
 
 // ExecuteRouteDecision is the API-neutral route projection needed by the
 // execute coordinator. Root adapters retain any additional public routing
 // evidence returned by the routing engine and apply these normalized fields.
 type ExecuteRouteDecision struct {
-	Harness        string
-	Provider       string
-	ServerInstance string
-	Endpoint       string
-	Model          string
-	Reason         string
-	Power          int
+	Harness         string
+	Provider        string
+	ServerInstance  string
+	Endpoint        string
+	Model           string
+	ModelProvenance modelcatalog.ModelProvenance
+	Reason          string
+	Power           int
 }
 
 // ExecuteHarnessLookup is the narrow registry surface used during explicit
@@ -202,13 +204,22 @@ func ResolveExecuteRoute(ctx context.Context, input ExecuteRouteInput) (ExecuteR
 	}
 
 	resolvedModel := resolveExecuteModelAlias(input, canonical, req.Model)
+	prov := modelcatalog.ModelProvenanceConfigDefault
+	if strings.TrimSpace(req.Model) != "" {
+		if resolvedModel != "" && !strings.EqualFold(resolvedModel, req.Model) {
+			prov = modelcatalog.ModelProvenanceAlias
+		} else {
+			prov = modelcatalog.NormalizeRequestedProvenance(req.Model, req.ModelProvenance)
+		}
+	}
 	decision := ExecuteRouteDecision{
-		Harness:        canonical,
-		Provider:       req.Provider,
-		ServerInstance: executeProviderServerInstance(input, req.Provider),
-		Model:          resolvedModel,
-		Reason:         "explicit",
-		Power:          CatalogPowerForModel(input.Catalog, resolvedModel),
+		Harness:         canonical,
+		Provider:        req.Provider,
+		ServerInstance:  executeProviderServerInstance(input, req.Provider),
+		Model:           resolvedModel,
+		ModelProvenance: prov,
+		Reason:          "explicit",
+		Power:           CatalogPowerForModel(input.Catalog, resolvedModel),
 	}
 	decision.Endpoint = executeDecisionEndpoint(decision.Endpoint, decision.Provider)
 	return decision, nil
@@ -271,6 +282,9 @@ func validateEngineExecuteDecision(input ExecuteRouteInput, decision *ExecuteRou
 		return failure
 	}
 	decision.Harness = canonical
+	if normalizedModel != "" && !strings.EqualFold(normalizedModel, decision.Model) {
+		decision.ModelProvenance = modelcatalog.ModelProvenanceAlias
+	}
 	decision.Model = normalizedModel
 	decision.Endpoint = executeDecisionEndpoint(decision.Endpoint, decision.Provider)
 	return nil

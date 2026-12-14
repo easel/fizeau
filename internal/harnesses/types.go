@@ -6,6 +6,8 @@ import (
 	"errors"
 	"math"
 	"time"
+
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 // AccountInfo captures provider account metadata from local auth files.
@@ -401,6 +403,9 @@ type ExecuteRequest struct {
 
 	// Model is the resolved model identifier; empty means harness default.
 	Model string
+
+	// ModelProvenance records how Model was chosen.
+	ModelProvenance modelcatalog.ModelProvenance
 
 	// WorkDir is the working directory for tool operations. Required when
 	// the chosen harness uses tools.

@@ -389,16 +389,17 @@ type HealthTarget struct {
 
 // RouteRequest specifies a routing query.
 type RouteRequest struct {
-	Policy      string // optional named policy bundle: cheap|default|smart|air-gapped
-	Model       string
-	Provider    string
-	Harness     string
-	Reasoning   Reasoning
-	Permissions string
-	AllowLocal  bool
-	Require     []string
-	MinPower    int
-	MaxPower    int
+	Policy          string // optional named policy bundle: cheap|default|smart|air-gapped
+	Model           string
+	ModelProvenance ModelProvenance
+	Provider        string
+	Harness         string
+	Reasoning       Reasoning
+	Permissions     string
+	AllowLocal      bool
+	Require         []string
+	MinPower        int
+	MaxPower        int
 
 	// EstimatedPromptTokens, when > 0, filters out candidates whose context
 	// window cannot accommodate the prompt (with a safety margin).
@@ -525,6 +526,8 @@ type RouteDecision struct {
 	ServerInstance string
 	// Model is the selected concrete model.
 	Model string
+	// ModelProvenance records how Model was chosen.
+	ModelProvenance ModelProvenance
 	// EstimatedPromptTokens preserves the caller's exact prompt-token estimate
 	// used by the routing context-capacity gate.
 	EstimatedPromptTokens int
@@ -848,6 +851,7 @@ type ServiceExecuteRequest struct {
 	Prompt            string
 	SystemPrompt      string
 	Model             string
+	ModelProvenance   ModelProvenance
 	Provider          string
 	Harness           string
 	Policy            string

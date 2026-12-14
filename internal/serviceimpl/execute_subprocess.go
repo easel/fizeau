@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 	"github.com/easel/fizeau/internal/reasoning"
 )
@@ -23,23 +24,26 @@ const (
 // SubprocessRequest is the API-neutral request data needed by subprocess
 // harness runner implementations.
 type SubprocessRequest struct {
-	Prompt            string
-	SystemPrompt      string
-	WorkDir           string
-	Permissions       string
-	Temperature       *float32
-	Seed              *int64
-	Reasoning         reasoning.Reasoning
-	Timeout           time.Duration
-	IdleTimeout       time.Duration
-	SessionLogDir     string
-	SessionID         string
-	LifecycleStateDir string
-	CleanupTimeout    time.Duration
-	Metadata          map[string]string
-	Decision          ExecuteRunnerDecision
-	Started           time.Time
-	SessionLogPath    string
+	Prompt                   string
+	SystemPrompt             string
+	RequestedModel           string
+	RequestedModelProvenance modelcatalog.ModelProvenance
+	Catalog                  *modelcatalog.Catalog
+	WorkDir                  string
+	Permissions              string
+	Temperature              *float32
+	Seed                     *int64
+	Reasoning                reasoning.Reasoning
+	Timeout                  time.Duration
+	IdleTimeout              time.Duration
+	SessionLogDir            string
+	SessionID                string
+	LifecycleStateDir        string
+	CleanupTimeout           time.Duration
+	Metadata                 map[string]string
+	Decision                 ExecuteRunnerDecision
+	Started                  time.Time
+	SessionLogPath           string
 }
 
 // SubprocessCallbacks bridge service-owned event/progress/session-log behavior

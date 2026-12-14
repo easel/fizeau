@@ -416,6 +416,7 @@ func runWithOptions(opts Options) int {
 		SelectedRoute:           selection.Route,
 		RequestedModel:          requestedModel,
 		ResolvedModel:           selection.ResolvedModel,
+		ModelProvenance:         effectiveRunModelProvenance(requestedModel, selection),
 		ExplicitProvider:        providerName != "",
 		ExplicitModel:           requestedModel != "",
 		Policy:                  *policyFlag,
@@ -629,6 +630,7 @@ type serviceExecuteRequestParams struct {
 	SelectedRoute           string
 	RequestedModel          string
 	ResolvedModel           string
+	ModelProvenance         fizeau.ModelProvenance
 	ExplicitProvider        bool
 	ExplicitModel           bool
 	Policy                  string
@@ -716,6 +718,7 @@ func buildServiceExecuteRequest(params serviceExecuteRequestParams) fizeau.Servi
 		SystemPrompt:            params.SystemPrompt,
 		Harness:                 harness,
 		Model:                   model,
+		ModelProvenance:         params.ModelProvenance,
 		Provider:                provider,
 		Policy:                  params.Policy,
 		WorkDir:                 params.WorkDir,
@@ -847,8 +850,19 @@ type providerSelection struct {
 	Provider         string
 	RequestedModel   string
 	ResolvedModel    string
+	ModelProvenance  fizeau.ModelProvenance
 	ReasoningDefault fizeau.Reasoning
 	NoStream         bool
+}
+
+func effectiveRunModelProvenance(requestedModel string, selection providerSelection) fizeau.ModelProvenance {
+	if selection.ModelProvenance != "" {
+		return selection.ModelProvenance
+	}
+	if strings.TrimSpace(requestedModel) != "" {
+		return fizeau.ModelProvenanceExplicitUserPin
+	}
+	return ""
 }
 
 func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, requestedModel string, overrides agentConfig.ProviderOverrides) (providerSelection, agentConfig.ProviderConfig, error) {
@@ -862,19 +876,27 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 		}
 		_ = p
 		effectiveModel := pc.Model
+		prov := fizeau.ModelProvenanceConfigDefault
+		if requestedModel != "" {
+			prov = fizeau.ModelProvenanceExplicitUserPin
+		}
 		if effectiveModel == "" {
 			effectiveModel = requestedModel
 		}
 		selection := providerSelection{
-			Route:          providerName,
-			Provider:       providerName,
-			RequestedModel: requestedModel,
-			ResolvedModel:  effectiveModel,
+			Route:           providerName,
+			Provider:        providerName,
+			RequestedModel:  requestedModel,
+			ResolvedModel:   effectiveModel,
+			ModelProvenance: prov,
 		}
 		if resolved != nil {
 			selection.ReasoningDefault = fizeau.Reasoning(resolved.SurfacePolicy.ReasoningDefault)
 			if resolved.ConcreteModel != "" {
 				selection.ResolvedModel = resolved.ConcreteModel
+				if requestedModel != "" && !strings.EqualFold(resolved.ConcreteModel, requestedModel) {
+					selection.ModelProvenance = fizeau.ModelProvenanceAlias
+				}
 			}
 		}
 		return selection, pc, nil
@@ -894,10 +916,11 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 			effectiveModel = requestedModel
 		}
 		selection := providerSelection{
-			Route:          cfg.DefaultBackend,
-			RequestedModel: requestedModel,
-			ResolvedModel:  effectiveModel,
-			NoStream:       true,
+			Route:           cfg.DefaultBackend,
+			RequestedModel:  requestedModel,
+			ResolvedModel:   effectiveModel,
+			ModelProvenance: fizeau.ModelProvenanceConfigDefault,
+			NoStream:        true,
 		}
 		if bc, ok := cfg.GetBackend(cfg.DefaultBackend); ok && len(bc.Providers) > 0 {
 			idx := selectBackendProviderIndex(bc.Strategy, counter, len(bc.Providers))
@@ -913,10 +936,11 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 	}
 	if requestedModel != "" {
 		selection := providerSelection{
-			Route:          requestedModel,
-			Provider:       "",
-			RequestedModel: requestedModel,
-			ResolvedModel:  requestedModel,
+			Route:           requestedModel,
+			Provider:        "",
+			RequestedModel:  requestedModel,
+			ResolvedModel:   requestedModel,
+			ModelProvenance: fizeau.ModelProvenanceExplicitUserPin,
 		}
 		return selection, agentConfig.ProviderConfig{}, nil
 	}

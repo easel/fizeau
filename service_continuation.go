@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 	"github.com/easel/fizeau/internal/serviceimpl"
 )
@@ -90,6 +92,9 @@ func (s *service) Continue(ctx context.Context, req ServiceContinuationRequest) 
 		childRequest.SessionLogDir = s.serviceSessionLogDir()
 	}
 	decision := continuationRouteDecision(parent.Route.Key())
+	if strings.TrimSpace(childRequest.Model) != "" && strings.EqualFold(strings.TrimSpace(childRequest.Model), strings.TrimSpace(decision.Model)) {
+		decision.ModelProvenance = modelcatalog.NormalizeRequestedProvenance(childRequest.Model, childRequest.ModelProvenance)
+	}
 	coordinatorRequest := s.executeCoordinatorRequest(childRequest, decision, childID, nil)
 	// The parent resolver issued this binding through Lookup. Do not Bind here:
 	// a continuation must use precisely the route instance that owns the
@@ -123,6 +128,10 @@ func (s *service) Continue(ctx context.Context, req ServiceContinuationRequest) 
 			child := newContinuationChild(s, childID, coordinatorRequest.LifecycleBaseDir)
 			return coordinator.RunPreparedContinuation(ctx, coordinatorRequest, child, prepared, ports), nil
 		}
+		var fastErr *modelcatalog.FastModelRejectedError
+		if errors.As(prepareErr, &fastErr) {
+			return nil, prepareErr
+		}
 		if req.Policy == ContinuationRequireResume {
 			// Preparation precedes child registration, lease acquisition, and
 			// Start, so this typed failure has no child or process effects.
@@ -147,7 +156,7 @@ func continuationHarnessRequest(req serviceimpl.ExecuteRequest) harnesses.Execut
 	}
 	return harnesses.ExecuteRequest{
 		Prompt: req.Prompt, SystemPrompt: req.SystemPrompt,
-		Provider: req.Decision.Provider, Model: req.Decision.Model,
+		Provider: req.Decision.Provider, Model: req.Decision.Model, ModelProvenance: req.Decision.ModelProvenance,
 		WorkDir: req.WorkDir, Permissions: req.Permissions,
 		Temperature: continuationTemperature(req.Temperature), Seed: continuationSeed(req.Seed),
 		Reasoning: string(req.Reasoning), Timeout: req.Timeout, IdleTimeout: req.IdleTimeout,
@@ -254,7 +263,7 @@ func (c *continuationChild) TerminalizeStartFailure(_ context.Context, err error
 func continuationRouteDecision(key harnesses.RouteRunnerKey) RouteDecision {
 	return RouteDecision{
 		Harness: key.Harness, Provider: key.Provider, Endpoint: key.Endpoint,
-		ServerInstance: key.ServerInstance, Model: key.Model,
+		ServerInstance: key.ServerInstance, Model: key.Model, ModelProvenance: modelcatalog.ModelProvenanceRouted,
 		Reason: "continuation_parent_route",
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 	"github.com/easel/fizeau/internal/reasoning"
 	"github.com/easel/fizeau/internal/tool"
@@ -25,6 +26,7 @@ type ExecuteDecision struct {
 	Endpoint              string
 	ServerInstance        string
 	Model                 string
+	ModelProvenance       modelcatalog.ModelProvenance
 	Reason                string
 	Power                 int
 	SelectedContextWindow int
@@ -44,12 +46,14 @@ type ExecuteRequest struct {
 	RouteRunner      harnesses.RouteRunnerBinding
 	RouteRunnerError error
 
-	Prompt            string
-	SystemPrompt      string
-	RequestedModel    string
-	RequestedProvider string
-	RequestedHarness  string
-	WorkDir           string
+	Prompt                   string
+	SystemPrompt             string
+	RequestedModel           string
+	RequestedModelProvenance modelcatalog.ModelProvenance
+	RequestedProvider        string
+	RequestedHarness         string
+	Catalog                  *modelcatalog.Catalog
+	WorkDir                  string
 
 	Temperature       *float32
 	TopP              *float64
@@ -427,8 +431,10 @@ func (state *executeRunState) runNative(ctx context.Context) {
 		Prompt:                    state.req.Prompt,
 		SystemPrompt:              state.req.SystemPrompt,
 		Model:                     state.req.RequestedModel,
+		ModelProvenance:           state.req.RequestedModelProvenance,
 		Provider:                  state.req.RequestedProvider,
 		Harness:                   state.req.RequestedHarness,
+		Catalog:                   state.req.Catalog,
 		WorkDir:                   state.req.WorkDir,
 		Temperature:               state.req.Temperature,
 		TopP:                      state.req.TopP,
@@ -521,23 +527,26 @@ func (state *executeRunState) runSubprocessWithProgress(ctx context.Context, run
 		logPath = state.log.Path()
 	}
 	RunSubprocess(ctx, SubprocessRequest{
-		Prompt:            state.req.Prompt,
-		SystemPrompt:      state.req.SystemPrompt,
-		WorkDir:           state.req.WorkDir,
-		Permissions:       state.req.Permissions,
-		Temperature:       state.req.Temperature,
-		Seed:              state.req.Seed,
-		Reasoning:         state.req.Reasoning,
-		Timeout:           state.req.Timeout,
-		IdleTimeout:       state.req.IdleTimeout,
-		SessionLogDir:     state.req.SessionLogDir,
-		SessionID:         state.req.SessionID,
-		LifecycleStateDir: stateDir,
-		CleanupTimeout:    state.req.CleanupTimeout,
-		Metadata:          state.req.Metadata,
-		Decision:          runnerDecision(state.req.Decision),
-		Started:           state.start,
-		SessionLogPath:    logPath,
+		Prompt:                   state.req.Prompt,
+		SystemPrompt:             state.req.SystemPrompt,
+		RequestedModel:           state.req.RequestedModel,
+		RequestedModelProvenance: state.req.RequestedModelProvenance,
+		Catalog:                  state.req.Catalog,
+		WorkDir:                  state.req.WorkDir,
+		Permissions:              state.req.Permissions,
+		Temperature:              state.req.Temperature,
+		Seed:                     state.req.Seed,
+		Reasoning:                state.req.Reasoning,
+		Timeout:                  state.req.Timeout,
+		IdleTimeout:              state.req.IdleTimeout,
+		SessionLogDir:            state.req.SessionLogDir,
+		SessionID:                state.req.SessionID,
+		LifecycleStateDir:        stateDir,
+		CleanupTimeout:           state.req.CleanupTimeout,
+		Metadata:                 state.req.Metadata,
+		Decision:                 runnerDecision(state.req.Decision),
+		Started:                  state.start,
+		SessionLogPath:           logPath,
 	}, runner, SubprocessCallbacks{
 		BeforeExecute: func() {
 			state.emitProgress(progress.NoteRequestStart())
@@ -787,11 +796,12 @@ func makeExecuteOverrideEvent(req ExecuteRequest, finalEv harnesses.Event) (harn
 
 func runnerDecision(decision ExecuteDecision) ExecuteRunnerDecision {
 	return ExecuteRunnerDecision{
-		Harness:        decision.Harness,
-		Provider:       decision.Provider,
-		Endpoint:       decision.Endpoint,
-		ServerInstance: decision.ServerInstance,
-		Model:          decision.Model,
+		Harness:         decision.Harness,
+		Provider:        decision.Provider,
+		Endpoint:        decision.Endpoint,
+		ServerInstance:  decision.ServerInstance,
+		Model:           decision.Model,
+		ModelProvenance: decision.ModelProvenance,
 	}
 }
 
@@ -801,6 +811,7 @@ func nativeDecisionFromExecute(decision ExecuteDecision) NativeDecision {
 		Provider:              decision.Provider,
 		ServerInstance:        decision.ServerInstance,
 		Model:                 decision.Model,
+		ModelProvenance:       decision.ModelProvenance,
 		SelectedContextWindow: decision.SelectedContextWindow,
 		SelectedContextSource: decision.SelectedContextSource,
 		Candidates:            append([]NativeRouteCandidate(nil), decision.Candidates...),

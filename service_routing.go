@@ -90,7 +90,7 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 	}
 	in, snapshot := s.routingInputs(ctx, cat, modelsnapshot.RefreshBackground)
 
-	resolvedModel, modelCandidates, modelErr := s.resolveModelConstraint(req.Harness, req.Provider, req.Model, in, cat)
+	resolvedModel, resolvedProvenance, modelCandidates, modelErr := s.resolveModelConstraint(req.Harness, req.Provider, req.Model, req.ModelProvenance, in, cat)
 	if modelErr != nil {
 		result := &RouteDecision{
 			RequestedPolicy: req.Policy,
@@ -104,6 +104,7 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 
 	rReq := routing.Request{
 		Model:                 resolvedModel,
+		ModelProvenance:       resolvedProvenance,
 		Provider:              req.Provider,
 		Harness:               req.Harness,
 		Reasoning:             effectiveReasoningString(req.Reasoning),
@@ -167,7 +168,11 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 	if result != nil {
 		result.RequestedPolicy = req.Policy
 		result.PowerPolicy = powerPolicy
+		beforeAlias := result.Model
 		result.Model = resolveSubprocessModelAliasWithCatalog(result.Harness, result.Model, cat)
+		if result.Model != "" && !strings.EqualFold(result.Model, beforeAlias) {
+			result.ModelProvenance = modelcatalog.ModelProvenanceAlias
+		}
 		result.Power = catalogPowerForModel(cat, result.Model)
 	}
 	s.cacheRouteDecision(req.Model, result)
@@ -228,13 +233,14 @@ func routeDecisionFromInternal(dec *routing.Decision, powerPolicy RoutePowerPoli
 		return nil
 	}
 	return &RouteDecision{
-		Harness:        dec.Harness,
-		Provider:       dec.Provider,
-		Endpoint:       dec.Endpoint,
-		ServerInstance: dec.ServerInstance,
-		Model:          dec.Model,
-		Reason:         dec.Reason,
-		Candidates:     routeCandidatesFromInternal(dec.Candidates, powerPolicy),
+		Harness:         dec.Harness,
+		Provider:        dec.Provider,
+		Endpoint:        dec.Endpoint,
+		ServerInstance:  dec.ServerInstance,
+		Model:           dec.Model,
+		ModelProvenance: dec.ModelProvenance,
+		Reason:          dec.Reason,
+		Candidates:      routeCandidatesFromInternal(dec.Candidates, powerPolicy),
 	}
 }
 
