@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/discoverycache"
-	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
 	"github.com/easel/fizeau/internal/provider/quotaheaders"
 	"github.com/easel/fizeau/internal/runtimeevidence"
 )
@@ -19,12 +17,6 @@ const (
 	defaultWindowSize = 100
 	aliveCheckTimeout = 3 * time.Second
 )
-
-var harnessByName = defaultHarnessByName
-
-func defaultHarnessByName(name string) harnesses.Harness {
-	return builtin.New(name)
-}
 
 // Store is the per-process in-memory state for runtime signal collection.
 // It holds per-provider latency windows and the most recently observed
@@ -119,12 +111,6 @@ func (s *Store) Collect(ctx context.Context, providerName string, cfg CollectInp
 	providerType := cfg.Type
 
 	switch providerType {
-	case "claude":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
-	case "codex":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
-	case "gemini":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
 	case "ds4", "llama-server", "omlx", "lmstudio", "lucebox", "vllm", "rapid-mlx", "ollama":
 		collectLocalSignal(ctx, cfg.BaseURL, &sig)
 	default:
@@ -156,26 +142,6 @@ func ReadCached(cache *discoverycache.Cache, providerName string) (*Signal, bool
 }
 
 // ---- per-provider-type collectors -------------------------------------------
-
-func collectQuotaHarnessSignal(ctx context.Context, now time.Time, harnessName string, sig *Signal) {
-	h := harnessByName(harnessName)
-	qh, ok := h.(harnesses.QuotaHarness)
-	if !ok {
-		return
-	}
-	status, err := qh.QuotaStatus(ctx, now)
-	if err != nil {
-		return
-	}
-	switch status.State {
-	case harnesses.QuotaOK:
-		sig.Status = StatusAvailable
-	case harnesses.QuotaBlocked:
-		sig.Status = StatusExhausted
-		zero := 0
-		sig.QuotaRemaining = &zero
-	}
-}
 
 // collectHeaderSignal reads the most recently recorded rate-limit header signal
 // for the provider and populates sig accordingly.

@@ -2,7 +2,6 @@ package fizeau
 
 import (
 	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
 	"github.com/easel/fizeau/internal/serviceimpl"
 )
 
@@ -23,7 +22,7 @@ var harnessInstanceHook func(map[string]harnesses.Harness) map[string]harnesses.
 // This file intentionally stays on the interface side of CONTRACT-004:
 // concrete runner construction lives under internal/harnesses/.
 func defaultHarnessInstances() map[string]harnesses.Harness {
-	instances := builtin.Instances()
+	instances := make(map[string]harnesses.Harness)
 	if harnessInstanceHook != nil {
 		instances = harnessInstanceHook(instances)
 	}
@@ -34,7 +33,7 @@ func defaultHarnessInstances() map[string]harnesses.Harness {
 // Structural inventory and exact execution bindings share this owner, while
 // concrete construction stays inside the built-in marketplace boundary.
 func defaultRouteRunnerAuthority() *harnesses.RouteRunnerAuthority {
-	return harnesses.NewRouteRunnerAuthority(defaultHarnessInstances(), builtin.NewRouteRunner)
+	return harnesses.NewRouteRunnerAuthority(defaultHarnessInstances(), nil)
 }
 
 // portableRuntimeInventory joins registry metadata to this service's actual

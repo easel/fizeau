@@ -28,12 +28,9 @@ func TestDetectHarnesses_ReportsEveryBuiltin(t *testing.T) {
 		byName[h.Name] = h
 	}
 
-	// Every CLI the docs and onboarding flow promise to detect must have
-	// a row in DetectHarnesses, even when not installed.
 	for _, name := range []string{"claude", "codex", "grok", "opencode", "pi"} {
-		row, ok := byName[name]
-		assert.True(t, ok, "missing builtin: %s", name)
-		assert.NotEmpty(t, row.Binary, "%s should have a binary name", name)
+		_, registered := byName[name]
+		assert.False(t, registered, "retired runner: %s", name)
 	}
 
 	// Embedded harnesses are always available.

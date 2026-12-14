@@ -76,12 +76,9 @@ const (
 // outrank a genuinely better-scoring candidate on a different surface.
 const SurfacePreferenceBias = 0.5
 
-// DefaultSurfacePreference returns the built-in surface→harness preference:
-// the shared "claude" surface defaults to the claude-tui (interactive TUI,
-// bypassPermissions) harness over claude (--print). Callers gate this behind a
-// config flag by passing an explicit (possibly empty, non-nil) map in Inputs.
+// DefaultSurfacePreference returns the default routing surface overrides.
 func DefaultSurfacePreference() map[string]string {
-	return map[string]string{"claude": "claude-tui"}
+	return map[string]string{}
 }
 
 // resolveSurfacePreference returns the effective surface→harness preference for

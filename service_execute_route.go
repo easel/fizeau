@@ -47,7 +47,7 @@ func (s *service) resolveExecuteRouteInternal(ctx context.Context, req ServiceEx
 			return resolveSubprocessModelAliasWithCatalog(harness, model, catalog)
 		},
 		QuotaForHarness: func(name string, now time.Time) (serviceimpl.ExecuteRouteQuota, bool) {
-			quota, ok := quotaimpl.SubscriptionForHarness(name, now, serviceimpl.LegacyQuotaProbe(name))
+			quota, ok := quotaimpl.SubscriptionForHarness(name, now, nil)
 			return serviceimpl.ExecuteRouteQuota{
 				OK:      quota.OK,
 				Present: quota.Present,

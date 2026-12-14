@@ -169,195 +169,16 @@ func TestServiceStartup_FailedProbeHardGatesRouting(t *testing.T) {
 	}
 }
 
-func TestResolveRoute_UnknownLocalHealthDoesNotBlockSubscriptionFallback(t *testing.T) {
-	configureFreshCodexQuotaForRouting(t)
-	cacheRoot := tempDiscoveryCacheDir(t)
-	t.Setenv("FIZEAU_CACHE_DIR", cacheRoot)
-	cache := &discoverycache.Cache{Root: cacheRoot}
-	modelID := "mlx-community/Qwen3.6-27B-8bit"
-	baseURL := "http://grendel:8000/v1"
-	writeSnapshotDiscoveryFixture(t, cache, testDiscoverySourceName("grendel", "grendel", baseURL, "grendel"), time.Date(2026, 5, 15, 12, 0, 0, 0, time.UTC), []string{modelID})
-
-	catalog := loadRoutingFixtureCatalog(t, `
-version: 5
-generated_at: 2026-05-15T00:00:00Z
-catalog_version: test
-policies:
-  default:
-    min_power: 1
-    max_power: 10
-    allow_local: true
-models:
-  gpt-5.5:
-    family: gpt
-    status: active
-    power: 9
-    context_window: 200000
-    surfaces:
-      codex: gpt-5.5
-  mlx-community/Qwen3.6-27B-8bit:
-    family: qwen
-    status: active
-    power: 7
-    context_window: 32768
-    surfaces:
-      embedded-openai: mlx-community/Qwen3.6-27B-8bit
-`)
-	t.Cleanup(replaceRoutingCatalogForTest(t, catalog))
-
-	probeStarted := make(chan struct{}, 1)
-	blocked := make(chan struct{})
-	svc := newResolveRouteProbeTestService(t, &fakeServiceConfig{
-		providers: map[string]ServiceProviderEntry{
-			"grendel": {
-				Type:           "rapid-mlx",
-				BaseURL:        baseURL,
-				ServerInstance: "grendel",
-				Model:          modelID,
-			},
-		},
-		names:       []string{"grendel"},
-		defaultName: "grendel",
-	}, func(ctx context.Context, provider, gotBaseURL string) bool {
-		if provider != "grendel" || gotBaseURL != baseURL {
-			t.Errorf("probe target = %q %q, want grendel %q", provider, gotBaseURL, baseURL)
-			return false
-		}
-		select {
-		case probeStarted <- struct{}{}:
-		default:
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-blocked:
-			return true
-		}
-	})
-	makeOnlyCodexSubprocessAvailable(svc)
-
-	start := time.Now()
-	dec, err := svc.ResolveRoute(context.Background(), RouteRequest{Policy: "default"})
-	elapsed := time.Since(start)
-	if err != nil {
-		t.Fatalf("ResolveRoute: %v", err)
-	}
-	if dec == nil {
-		t.Fatal("ResolveRoute returned nil decision")
-	}
-	if elapsed > 200*time.Millisecond {
-		t.Fatalf("ResolveRoute elapsed %v, want nonblocking local aliveness path", elapsed)
-	}
-	if dec.Harness != "codex" || dec.Model != "gpt-5.5" {
-		t.Fatalf("decision=%#v, want codex subscription fallback", dec)
-	}
-	var candidate *RouteCandidate
-	for i := range dec.Candidates {
-		if dec.Candidates[i].Provider == "grendel" {
-			candidate = &dec.Candidates[i]
-			break
-		}
-	}
-	if candidate == nil {
-		t.Fatalf("missing grendel candidate in %#v", dec.Candidates)
-	}
-	if !candidate.Eligible {
-		t.Fatalf("grendel candidate=%#v, want eligible but demoted while health unknown", *candidate)
-	}
-	if candidate.Components.AvailabilityPenalty <= 0 {
-		t.Fatalf("grendel availability penalty = %#v, want unknown-health demotion", candidate.Components)
-	}
-	select {
-	case <-probeStarted:
-	case <-time.After(200 * time.Millisecond):
-		t.Fatal("expected asynchronous local aliveness refresh request")
-	}
-	close(blocked)
-}
-
-func TestExecute_RouteResolutionUsesCallerContextAndNonblockingLocalHealth(t *testing.T) {
-	configureFreshCodexQuotaForRouting(t)
-	cacheRoot := tempDiscoveryCacheDir(t)
-	t.Setenv("FIZEAU_CACHE_DIR", cacheRoot)
-	cache := &discoverycache.Cache{Root: cacheRoot}
-	modelID := "mlx-community/Qwen3.6-27B-8bit"
-	baseURL := "http://grendel:8000/v1"
-	writeSnapshotDiscoveryFixture(t, cache, testDiscoverySourceName("grendel", "grendel", baseURL, "grendel"), time.Now().UTC(), []string{modelID})
-
-	catalog := loadRoutingFixtureCatalog(t, `
-version: 5
-generated_at: 2026-05-15T00:00:00Z
-catalog_version: test
-policies:
-  default:
-    min_power: 1
-    max_power: 10
-    allow_local: true
-models:
-  gpt-5.5:
-    family: gpt
-    status: active
-    power: 9
-    context_window: 200000
-    surfaces:
-      codex: gpt-5.5
-  mlx-community/Qwen3.6-27B-8bit:
-    family: qwen
-    status: active
-    power: 7
-    context_window: 32768
-    surfaces:
-      embedded-openai: mlx-community/Qwen3.6-27B-8bit
-`)
-	t.Cleanup(replaceRoutingCatalogForTest(t, catalog))
-
-	blocked := make(chan struct{})
-	svc := newResolveRouteProbeTestService(t, &fakeServiceConfig{
-		providers: map[string]ServiceProviderEntry{
-			"grendel": {
-				Type:           "rapid-mlx",
-				BaseURL:        baseURL,
-				ServerInstance: "grendel",
-				Model:          modelID,
-			},
-		},
-		names:       []string{"grendel"},
-		defaultName: "grendel",
-	}, func(ctx context.Context, _, _ string) bool {
-		select {
-		case <-ctx.Done():
-			return false
-		case <-blocked:
-			return true
-		}
-	})
-	makeOnlyCodexSubprocessAvailable(svc)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	start := time.Now()
-	dec, err := svc.resolveExecuteRouteContext(ctx, ServiceExecuteRequest{Policy: "default"})
-	elapsed := time.Since(start)
-	if err != nil {
-		t.Fatalf("resolveExecuteRouteContext: %v", err)
-	}
-	if elapsed > 200*time.Millisecond {
-		t.Fatalf("resolveExecuteRouteContext elapsed %v, want nonblocking local aliveness path", elapsed)
-	}
-	if dec == nil || dec.Harness != "codex" || dec.Model != "gpt-5.5" {
-		t.Fatalf("decision=%#v, want codex subscription fallback", dec)
-	}
-	close(blocked)
-}
-
 func TestDefaultProviderFailsOverWhenUnreachable(t *testing.T) {
-	configureFreshCodexQuotaForRouting(t)
 	cacheRoot := tempDiscoveryCacheDir(t)
 	t.Setenv("FIZEAU_CACHE_DIR", cacheRoot)
 	cache := &discoverycache.Cache{Root: cacheRoot}
 	modelID := "mlx-community/Qwen3.6-27B-8bit"
 	baseURL := "http://grendel:8000/v1"
 	writeSnapshotDiscoveryFixture(t, cache, testDiscoverySourceName("grendel", "grendel", baseURL, "grendel"), time.Now().UTC(), []string{modelID})
+
+	alternateURL := "http://vidar:8001/v1"
+	writeSnapshotDiscoveryFixture(t, cache, testDiscoverySourceName("vidar", "vidar", alternateURL, "vidar"), time.Now().UTC(), []string{modelID})
 
 	catalog := loadRoutingFixtureCatalog(t, `
 version: 5
@@ -394,35 +215,25 @@ models:
 				ServerInstance: "grendel",
 				Model:          modelID,
 			},
+			"vidar": {
+				Type: "rapid-mlx", BaseURL: alternateURL, ServerInstance: "vidar", Model: modelID,
+			},
 		},
-		names:       []string{"grendel"},
+		names:       []string{"grendel", "vidar"},
 		defaultName: "grendel",
 	}, func(_ context.Context, provider, _ string) bool {
 		t.Fatalf("route hot path invoked aliveness prober for %s", provider)
 		return false
 	})
-	stubSubscriptionHarnessLookPath(svc, "codex")
-	prevAutoRouting := subprocessHarnessAutoRoutingModels
-	t.Cleanup(func() { subprocessHarnessAutoRoutingModels = prevAutoRouting })
-	subprocessHarnessAutoRoutingModels = func(name string, _ harnesses.HarnessConfig) []string {
-		if name == "codex" {
-			return []string{"gpt-5.5"}
-		}
-		return nil
-	}
-	prevResolveAlias := resolveSubprocessModelAlias
-	t.Cleanup(func() { resolveSubprocessModelAlias = prevResolveAlias })
-	resolveSubprocessModelAlias = func(_, model string) string {
-		return model
-	}
 	svc.providerProbe.RecordProbe("grendel", "", false, time.Now().UTC())
+	svc.providerProbe.RecordProbe("vidar", "", true, time.Now().UTC())
 
 	dec, err := svc.ResolveRoute(context.Background(), RouteRequest{Policy: "default"})
 	if err != nil {
 		t.Fatalf("ResolveRoute: %v", err)
 	}
-	if dec == nil || dec.Harness != "codex" || dec.Model != "gpt-5.5" {
-		t.Fatalf("decision=%#v, want codex subscription fallback", dec)
+	if dec == nil || dec.Provider != "vidar" || dec.Model != modelID {
+		t.Fatalf("decision=%#v, want native provider fallback", dec)
 	}
 	var local *RouteCandidate
 	for i := range dec.Candidates {

@@ -42,6 +42,7 @@ func TestContinuationTypesMatchContract(t *testing.T) {
 		"SystemPrompt",
 		"Provider",
 		"Model",
+		"ModelProvenance",
 		"WorkDir",
 		"Permissions",
 		"Temperature",

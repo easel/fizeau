@@ -202,18 +202,7 @@ func TestPublicResolveRoutePolicyProjection(t *testing.T) {
 
 func TestPublicResolveRouteExplicitPinErrors(t *testing.T) {
 	service := newPublicRoutingFacade(t)
-	_, err := service.ResolveRoute(context.Background(), fizeau.RouteRequest{
-		Harness: "gemini", Model: "minimax/minimax-m2.7",
-	})
-	var incompatible *fizeau.ErrHarnessModelIncompatible
-	if !errors.Is(err, fizeau.ErrHarnessModelIncompatible{}) || !errors.As(err, &incompatible) {
-		t.Fatalf("error = %T %v, want ErrHarnessModelIncompatible", err, err)
-	}
-	if incompatible.Harness != "gemini" || incompatible.Model != "minimax/minimax-m2.7" || len(incompatible.SupportedModels) == 0 {
-		t.Fatalf("incompatible pin evidence = %#v", incompatible)
-	}
-
-	_, err = service.ResolveRoute(context.Background(), fizeau.RouteRequest{Policy: "smart", Harness: "fiz"})
+	_, err := service.ResolveRoute(context.Background(), fizeau.RouteRequest{Policy: "smart", Harness: "fiz"})
 	var policyErr *fizeau.ErrPolicyRequirementUnsatisfied
 	if !errors.Is(err, fizeau.ErrPolicyRequirementUnsatisfied{}) || !errors.As(err, &policyErr) {
 		t.Fatalf("error = %T %v, want ErrPolicyRequirementUnsatisfied", err, err)

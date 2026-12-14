@@ -1,10 +1,4 @@
-// Package harnesstest provides shared conformance assertions and
-// in-memory synthetic implementations of the CONTRACT-004 harness
-// sub-interfaces. It is intentionally not a test-only package: the
-// service-side tests across this repo construct synthetic harnesses to
-// drive routing decisions without depending on per-harness snapshot
-// constructors.
-package harnesstest
+package routehealth
 
 import (
 	"context"

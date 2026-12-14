@@ -12,8 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/easel/fizeau/internal/discoverycache"
-	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/harnesstest"
 )
 
 // TestCollect_OpenRouter_RateLimitHeaders verifies that Collect parses
@@ -51,81 +49,6 @@ func TestCollect_OpenRouter_Exhausted(t *testing.T) {
 	assert.Equal(t, StatusExhausted, sig.Status)
 	require.NotNil(t, sig.QuotaRemaining)
 	assert.Equal(t, 0, *sig.QuotaRemaining)
-}
-
-func TestCollect_QuotaHarnessAvailable(t *testing.T) {
-	tests := []struct {
-		name         string
-		providerType string
-		limitID      string
-	}{
-		{name: "claude", providerType: "claude", limitID: "session"},
-		{name: "codex", providerType: "codex", limitID: "codex"},
-		{name: "gemini", providerType: "gemini", limitID: "gemini-pro"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			setHarnessByNameForTest(t, tt.providerType, harnesstest.NewSyntheticQuotaHarness(tt.providerType, harnesses.QuotaStatus{
-				Source:            "test",
-				CapturedAt:        time.Now().UTC(),
-				Fresh:             true,
-				State:             harnesses.QuotaOK,
-				RoutingPreference: harnesses.RoutingPreferenceAvailable,
-				Windows: []harnesses.QuotaWindow{{
-					Name:          tt.limitID,
-					LimitID:       tt.limitID,
-					WindowMinutes: 300,
-					UsedPercent:   25,
-					State:         "ok",
-				}},
-			}, []string{tt.limitID}))
-
-			store := NewStore()
-			sig, err := store.Collect(context.Background(), tt.providerType+"-subscription", CollectInput{Type: tt.providerType})
-			require.NoError(t, err)
-			assert.Equal(t, StatusAvailable, sig.Status)
-			assert.Nil(t, sig.QuotaRemaining)
-		})
-	}
-}
-
-func TestCollect_QuotaHarnessExhausted(t *testing.T) {
-	tests := []struct {
-		name         string
-		providerType string
-		limitID      string
-	}{
-		{name: "claude", providerType: "claude", limitID: "session"},
-		{name: "codex", providerType: "codex", limitID: "codex"},
-		{name: "gemini", providerType: "gemini", limitID: "gemini-pro"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			setHarnessByNameForTest(t, tt.providerType, harnesstest.NewSyntheticQuotaHarness(tt.providerType, harnesses.QuotaStatus{
-				Source:            "test",
-				CapturedAt:        time.Now().UTC(),
-				Fresh:             true,
-				State:             harnesses.QuotaBlocked,
-				RoutingPreference: harnesses.RoutingPreferenceBlocked,
-				Windows: []harnesses.QuotaWindow{{
-					Name:          tt.limitID,
-					LimitID:       tt.limitID,
-					WindowMinutes: 300,
-					UsedPercent:   100,
-					State:         "blocked",
-				}},
-			}, []string{tt.limitID}))
-
-			store := NewStore()
-			sig, err := store.Collect(context.Background(), tt.providerType+"-subscription", CollectInput{Type: tt.providerType})
-			require.NoError(t, err)
-			assert.Equal(t, StatusExhausted, sig.Status)
-			require.NotNil(t, sig.QuotaRemaining)
-			assert.Equal(t, 0, *sig.QuotaRemaining)
-		})
-	}
 }
 
 // TestCollect_NoHeaders_Unknown verifies that a provider with no observed
@@ -199,20 +122,4 @@ func TestReadCached_Missing(t *testing.T) {
 	got, ok := ReadCached(cache, "nonexistent")
 	assert.False(t, ok)
 	assert.Nil(t, got)
-}
-
-func setHarnessByNameForTest(t *testing.T, name string, h harnesses.Harness) {
-	t.Helper()
-
-	prev := harnessByName
-	harnessByName = func(requested string) harnesses.Harness {
-		if requested == name {
-			return h
-		}
-		if prev == nil {
-			return nil
-		}
-		return prev(requested)
-	}
-	t.Cleanup(func() { harnessByName = prev })
 }

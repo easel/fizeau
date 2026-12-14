@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
 )
 
 func TestDispatchExecuteRunSelectsExplicitHarnessRunner(t *testing.T) {
@@ -39,7 +38,7 @@ func TestDispatchExecuteRunSelectsExplicitHarnessRunner(t *testing.T) {
 			var binding harnesses.RouteRunnerBinding
 			var registered harnesses.Harness
 			if tc.wantSubprocess != "" {
-				registered = builtin.New(tc.harness)
+				registered = &dispatchFixtureRunner{name: tc.harness}
 				authority := harnesses.NewRouteRunnerAuthority(nil, nil)
 				var err error
 				binding, err = authority.Register(routeRunnerKeyFromDecision(decision), registered)
@@ -89,7 +88,7 @@ func TestDispatchExecuteRunRejectsMissingOrMismatchedRouteBinding(t *testing.T) 
 		}{
 			{name: "missing"},
 			{name: "mismatched", binding: mustRouteRunnerBinding(t,
-				ExecuteRunnerDecision{Harness: name, Endpoint: "other"}, builtin.New(name))},
+				ExecuteRunnerDecision{Harness: name, Endpoint: "other"}, &dispatchFixtureRunner{name: name})},
 		} {
 			t.Run(name+"/"+tc.name, func(t *testing.T) {
 				var subprocess bool
@@ -118,4 +117,21 @@ func mustRouteRunnerBinding(t *testing.T, decision ExecuteRunnerDecision, runner
 		t.Fatal(err)
 	}
 	return binding
+}
+
+type dispatchFixtureRunner struct {
+	coordinatorHarness
+	name string
+}
+
+func (r dispatchFixtureRunner) Info() harnesses.HarnessInfo {
+	return harnesses.HarnessInfo{Name: r.name}
+}
+
+func (r dispatchFixtureRunner) PortableRuntimeStructure() harnesses.PortableRuntimeStructure {
+	return harnesses.PortableRuntimeStructure{
+		Name:      r.name,
+		Transport: harnesses.PortableRuntimeTransportSubprocess,
+		Mode:      harnesses.PortableRuntimeStructuralUnpinned,
+	}
 }

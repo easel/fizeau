@@ -471,7 +471,7 @@ func validateExecuteQuota(input ExecuteRouteInput, name string, cfg harnesses.Ha
 }
 
 func defaultExecuteQuotaForHarness(name string, now time.Time) (ExecuteRouteQuota, bool) {
-	view, ok := quotaimpl.SubscriptionForHarness(name, now, LegacyQuotaProbe(name))
+	view, ok := quotaimpl.SubscriptionForHarness(name, now, nil)
 	return ExecuteRouteQuota{
 		OK:      view.OK,
 		Present: view.Present,

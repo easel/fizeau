@@ -1002,52 +1002,6 @@ models:
 	}
 }
 
-func TestRoutingInputsUseClaudeQuotaWindows(t *testing.T) {
-	dir := t.TempDir()
-	cachePath := filepath.Join(dir, "claude-quota.json")
-	t.Setenv("FIZEAU_CLAUDE_QUOTA_CACHE", cachePath)
-
-	writeClaudeQuotaCacheFile(t, cachePath, claudeTestQuotaSnapshot{
-		CapturedAt:        time.Now().UTC(),
-		FiveHourRemaining: 90,
-		FiveHourLimit:     100,
-		WeeklyRemaining:   90,
-		WeeklyLimit:       100,
-		Source:            "pty",
-		Account:           &harnesses.AccountInfo{PlanType: "Claude Max"},
-		Windows: []harnesses.QuotaWindow{
-			{Name: "extra", LimitID: "claude-extra", UsedPercent: 100, State: "exhausted"},
-		},
-	})
-
-	registry := harnesses.NewRegistry()
-	registry.LookPath = func(file string) (string, error) {
-		if file == "claude" {
-			return "/usr/bin/claude", nil
-		}
-		return "", os.ErrNotExist
-	}
-	svc := &service{opts: ServiceOptions{}, registry: registry}
-
-	inputs, _ := svc.routingInputs(context.Background(), nil, modelsnapshot.RefreshBackground)
-	claudeEntry, ok := findRoutingHarnessEntry(inputs.Harnesses, "claude")
-	if !ok {
-		t.Fatalf("missing claude entry in %#v", inputs.Harnesses)
-	}
-	if claudeEntry.QuotaOK {
-		t.Fatalf("Claude QuotaOK=true, want false for exhausted window: %#v", claudeEntry)
-	}
-	if claudeEntry.SubscriptionOK {
-		t.Fatalf("Claude SubscriptionOK=true, want false for exhausted window: %#v", claudeEntry)
-	}
-	if claudeEntry.QuotaPercentUsed != 100 || claudeEntry.QuotaTrend != routing.QuotaTrendExhausting {
-		t.Fatalf("Claude quota components=%d/%q, want 100/%q", claudeEntry.QuotaPercentUsed, claudeEntry.QuotaTrend, routing.QuotaTrendExhausting)
-	}
-	if !strings.Contains(claudeEntry.QuotaReason, "exhausted claude-extra") {
-		t.Fatalf("Claude QuotaReason=%q, want exhausted claude-extra detail", claudeEntry.QuotaReason)
-	}
-}
-
 func findRoutingHarnessEntry(entries []routing.HarnessEntry, name string) (routing.HarnessEntry, bool) {
 	for _, entry := range entries {
 		if entry.Name == name {

@@ -8,7 +8,6 @@ import (
 
 	"github.com/easel/fizeau/internal/execmodel"
 	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/harnesstest"
 )
 
 // fakeClock is a controllable clock for RefreshScheduler tests. Time only
@@ -101,7 +100,7 @@ func TestRefreshScheduler_Debounces(t *testing.T) {
 	clock := newFakeClock(start)
 
 	freshness := 30 * time.Minute
-	qh := harnesstest.NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
+	qh := NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
 		State:      harnesses.QuotaOK,
 		CapturedAt: start,
 	}, nil)
@@ -147,18 +146,18 @@ func TestRefreshScheduler_StartupKickoff(t *testing.T) {
 	start := time.Date(2026, 5, 14, 12, 0, 0, 0, time.UTC)
 	clock := newFakeClock(start)
 
-	coldQuota := harnesstest.NewSyntheticQuotaHarness("cold", harnesses.QuotaStatus{
+	coldQuota := NewSyntheticQuotaHarness("cold", harnesses.QuotaStatus{
 		State: harnesses.QuotaUnavailable,
 	}, nil)
 	coldQuota.SetQuotaFreshness(30 * time.Minute)
 
-	warmQuota := harnesstest.NewSyntheticQuotaHarness("warm", harnesses.QuotaStatus{
+	warmQuota := NewSyntheticQuotaHarness("warm", harnesses.QuotaStatus{
 		State:      harnesses.QuotaOK,
 		CapturedAt: start,
 	}, nil)
 	warmQuota.SetQuotaFreshness(30 * time.Minute)
 
-	coldAccount := harnesstest.NewSyntheticAccountHarness("coldacct", harnesses.AccountSnapshot{}, 7*24*time.Hour)
+	coldAccount := NewSyntheticAccountHarness("coldacct", harnesses.AccountSnapshot{}, 7*24*time.Hour)
 
 	lookup := func(name string) harnesses.Harness {
 		switch name {
@@ -201,7 +200,7 @@ func TestRefreshScheduler_SingleFlight(t *testing.T) {
 
 	freshness := 30 * time.Minute
 	captured := start.Add(-2 * freshness)
-	qh := harnesstest.NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
+	qh := NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
 		State:      harnesses.QuotaOK,
 		CapturedAt: captured,
 	}, nil)
@@ -249,7 +248,7 @@ func TestRefreshScheduler_StopCancelsTickers(t *testing.T) {
 	clock := newFakeClock(start)
 
 	freshness := 30 * time.Minute
-	qh := harnesstest.NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
+	qh := NewSyntheticQuotaHarness("synth", harnesses.QuotaStatus{
 		State:      harnesses.QuotaOK,
 		CapturedAt: start.Add(-2 * freshness),
 	}, nil)
@@ -281,11 +280,11 @@ func TestRefreshScheduler_AccountTickerSkippedWhenSameCadence(t *testing.T) {
 
 	freshness := 30 * time.Minute
 	combo := &comboHarness{
-		quota: harnesstest.NewSyntheticQuotaHarness("combo", harnesses.QuotaStatus{
+		quota: NewSyntheticQuotaHarness("combo", harnesses.QuotaStatus{
 			State:      harnesses.QuotaOK,
 			CapturedAt: start.Add(-2 * freshness),
 		}, nil),
-		account: harnesstest.NewSyntheticAccountHarness("combo", harnesses.AccountSnapshot{
+		account: NewSyntheticAccountHarness("combo", harnesses.AccountSnapshot{
 			Authenticated: true,
 			CapturedAt:    start.Add(-2 * freshness),
 		}, freshness),
@@ -317,8 +316,8 @@ func TestRefreshScheduler_AccountTickerSkippedWhenSameCadence(t *testing.T) {
 // underlying synthetic instances. Used to exercise the
 // account-ticker-suppression branch.
 type comboHarness struct {
-	quota   *harnesstest.SyntheticQuotaHarness
-	account *harnesstest.SyntheticAccountHarness
+	quota   *SyntheticQuotaHarness
+	account *SyntheticAccountHarness
 }
 
 func (h *comboHarness) Info() harnesses.HarnessInfo { return h.quota.Info() }
