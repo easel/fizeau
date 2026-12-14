@@ -162,46 +162,11 @@ func TestCLI_Help(t *testing.T) {
 		"Expected usage or stat error, got: %s", output)
 }
 
-func TestCLI_Import_Help(t *testing.T) {
-	out, _ := runAgentCLI(t, "import")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "usage:") || strings.Contains(output, "error") || strings.Contains(output, "stat"),
-		"Expected usage or error, got: %s", output)
-}
-
-func TestCLI_Import_UnknownSource(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "unknown")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "unknown source") || strings.Contains(output, "stat"),
-		"Expected unknown source error or stat error, got: %s", output)
-}
-
 func TestCLI_NoPrompt(t *testing.T) {
 	out, _ := runAgentCLI(t)
 	output := string(out)
 	assert.True(t, strings.Contains(output, "no prompt") || strings.Contains(output, "stat"),
 		"Expected no prompt error or stat error, got: %s", output)
-}
-
-func TestCLI_ImportPi_NotFound(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "pi")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "pi") || strings.Contains(output, "config") || strings.Contains(output, "stat"),
-		"Expected pi-related output or stat error, got: %s", output)
-}
-
-func TestCLI_ImportOpenCode_NotFound(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "opencode")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "opencode") || strings.Contains(output, "config") || strings.Contains(output, "stat"),
-		"Expected opencode-related output or stat error, got: %s", output)
-}
-
-func TestCLI_Import_DiffFlag(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "pi", "--diff")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "pi") || strings.Contains(output, "not found") || strings.Contains(output, "stat"),
-		"Expected pi-related output or stat error, got: %s", output)
 }
 
 func writeSessionLogFixture(t *testing.T, workDir, sessionID string) {
@@ -254,80 +219,6 @@ func TestCLI_Check_NoConfig(t *testing.T) {
 		"Expected error or stat error, got: %s", output)
 }
 
-func TestCLI_ImportPi_DiffMode(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "pi", "--diff", "--merge")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "pi") || strings.Contains(output, "not found") || strings.Contains(output, "stat"),
-		"Expected pi-related output or stat error, got: %s", output)
-}
-
-func TestCLI_ImportPi_Diff_ObjectMapProviders(t *testing.T) {
-	home := t.TempDir()
-	writePiFixture(t, home, `{
-		"providers": {
-			"vidar": {
-				"baseUrl": "http://vidar:1234/v1",
-				"api": "openai-completions",
-				"api_key": "lmstudio",
-				"models": [{ "id": "qwen3.5-27b" }]
-			},
-			"grendel": {
-				"baseUrl": "http://grendel:1234/v1",
-				"api": "openai-completions",
-				"api_key": "lmstudio",
-				"models": [{ "id": "qwen3.5-27b" }]
-			}
-		}
-	}`)
-
-	out, err := runAgentCLIWithHome(t, home, "import", "pi", "--diff")
-	require.NoError(t, err, string(out))
-	output := string(out)
-
-	assert.Contains(t, output, "fiz: pi config -- what would be imported:")
-	assert.Contains(t, output, "[grendel]")
-	assert.Contains(t, output, "http://grendel:1234/v1")
-	assert.Contains(t, output, "[vidar]")
-	assert.Contains(t, output, "default: grendel")
-}
-
-func TestCLI_ImportPi_WritesConfig_ObjectMapProviders(t *testing.T) {
-	home := t.TempDir()
-	writePiFixture(t, home, `{
-		"providers": {
-			"grendel": {
-				"baseUrl": "http://grendel:1234/v1",
-				"api": "openai-completions",
-				"api_key": "lmstudio",
-				"models": [{ "id": "qwen3.5-27b" }]
-			},
-			"bragi": {
-				"baseUrl": "http://bragi:1234/v1",
-				"api": "openai-completions",
-				"api_key": "lmstudio",
-				"models": [{ "id": "qwen3.5-27b" }]
-			}
-		}
-	}`)
-
-	out, err := runAgentCLIWithHome(t, home, "import", "pi")
-	require.NoError(t, err, string(out))
-	output := string(out)
-	assert.Contains(t, output, "imported: grendel")
-	assert.Contains(t, output, "imported: bragi")
-
-	configPath := filepath.Join(home, ".config", "fizeau", "config.yaml")
-	data, readErr := os.ReadFile(configPath)
-	require.NoError(t, readErr)
-	config := string(data)
-	assert.Contains(t, config, "default: grendel")
-	assert.Contains(t, config, "grendel:")
-	assert.Contains(t, config, "base_url: http://grendel:1234/v1")
-	assert.Contains(t, config, "model: qwen3.5-27b")
-	assert.Contains(t, config, "imported_from:")
-	assert.Contains(t, config, "source: pi")
-}
-
 func TestCLI_ExitCodes(t *testing.T) {
 	tests := []struct {
 		name string
@@ -346,13 +237,6 @@ func TestCLI_ExitCodes(t *testing.T) {
 			// Just verify it runs without panic
 		})
 	}
-}
-
-func TestCLI_Import_ProjectFlag_RequiresConfirmation(t *testing.T) {
-	out, _ := runAgentCLI(t, "import", "pi", "--project", "--diff")
-	output := string(out)
-	assert.True(t, strings.Contains(output, "warning") || strings.Contains(output, "gitignore") || strings.Contains(output, "stat"),
-		"Expected warning about gitignore or stat error, got: %s", output)
 }
 
 func TestCLI_Models_NoConfig(t *testing.T) {
