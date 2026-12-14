@@ -37,7 +37,10 @@ type grokEvent struct {
 	RequestID  string          `json:"requestId"`
 	Usage      json.RawMessage `json:"usage"`
 	NumTurns   int             `json:"num_turns"`
-	CostUSD    *float64        `json:"total_cost_usd"`
+	// Total spend in USD. The Grok wire event also emits total_cost_usd_ticks,
+	// where 1 costUsdTick = 1e-10 USD (49 sessions priced at list rates came to
+	// $344 against $337 recorded; see internal/modelcatalog/catalog/models.yaml).
+	CostUSD *float64 `json:"total_cost_usd"`
 
 	// ddx.usage_source replay fields
 	Source     string `json:"source"`

@@ -2,6 +2,7 @@ package routing
 
 import (
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strings"
@@ -883,6 +884,14 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 
 	for i := range out {
 		if out[i].Eligible {
+			if IsFastModel(out[i].Model) {
+				slog.Warn("routing selected fast variant via explicit exact pin",
+					"model", out[i].Model,
+					"harness", out[i].Harness,
+					"provider", out[i].Provider,
+					"pinned_model", req.Model,
+				)
+			}
 			return &Decision{
 				Harness:        out[i].Harness,
 				Provider:       out[i].Provider,
@@ -1522,6 +1531,10 @@ func buildHarnessCandidates(h HarnessEntry, req Request, in Inputs) []rankedCand
 					eligible = false
 					candidateReason = "model not in harness allow-list"
 					filterReason = FilterReasonScoredBelowTop
+				} else if IsFastModel(model) && !isExplicitFastPin(req.Model, model) {
+					eligible = false
+					candidateReason = fmt.Sprintf("model %q is a fast variant and requires an explicit exact pin", model)
+					filterReason = FilterReasonExactPinOnly
 				} else if g, fr := CheckPowerEligibility(in.ModelEligibility, powerModel, gateReq); g != "" {
 					eligible = false
 					candidateReason = g

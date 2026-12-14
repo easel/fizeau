@@ -138,6 +138,15 @@ func CheckGating(cap Capabilities, req Request) (string, FilterReason) {
 // MinPower/MaxPower bound alongside the harness pin, that bound still filters
 // the harness's models, so we fall through to normal power gating.
 func CheckPowerEligibility(lookup func(string) (ModelEligibility, bool), model string, req Request) (string, FilterReason) {
+	// Fast variants are never auto-selectable — not via provider-only pins,
+	// bare harness pins, defaults, or missing catalog metadata. Only an
+	// explicit exact model pin may select a Fast variant.
+	if IsFastModel(model) {
+		if isExplicitFastPin(req.Model, model) {
+			return "", FilterReasonEligible
+		}
+		return fmt.Sprintf("model %q is a fast variant and requires an explicit exact pin", model), FilterReasonExactPinOnly
+	}
 	if req.Model != "" || req.Provider != "" || lookup == nil {
 		return "", FilterReasonEligible
 	}

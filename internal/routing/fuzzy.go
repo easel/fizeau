@@ -24,15 +24,44 @@ func canonicalizeModelKey(s string) string {
 	return strings.ToLower(s)
 }
 
+// IsFastModel reports whether model identifies a Fast variant SKU (such as
+// grok-4.5-fast, grok-4.7-500k-fast, or composer-2.5-fast). Fast variants
+// are never selected by automatic routing, fuzzy matching, or defaults.
+func IsFastModel(model string) bool {
+	c := canonicalizeModelKey(model)
+	if c == "" {
+		return false
+	}
+	tokens := strings.FieldsFunc(c, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9')
+	})
+	for _, tok := range tokens {
+		if tok == "fast" {
+			return true
+		}
+	}
+	return false
+}
+
+func isExplicitFastPin(reqModel, candidateModel string) bool {
+	if strings.TrimSpace(reqModel) == "" || strings.TrimSpace(candidateModel) == "" {
+		return false
+	}
+	return canonicalizeModelKey(reqModel) == canonicalizeModelKey(candidateModel)
+}
+
 // FuzzyMatch returns the best concrete model from pool for the given input,
 // using canonical-form (case-insensitive, vendor-prefix-stripped) matching.
 // Returns "" when no candidate matches.
 //
+// Fast variant SKUs are never selected via fuzzy prefix/suffix/contains
+// matching; only an exact canonical match may resolve to a Fast SKU.
+//
 // Algorithm:
 //  1. Exact match (case-insensitive on canonical form) wins outright.
-//  2. Prefix/suffix/contains match on canonical form. Among fuzzy matches,
-//     prefer prefix, then suffix, then contains, and within each tier prefer
-//     the shortest remaining text (most specific match).
+//  2. Prefix/suffix/contains match on canonical form (excluding Fast SKUs).
+//     Among fuzzy matches, prefer prefix, then suffix, then contains, and
+//     within each tier prefer the shortest remaining text (most specific match).
 //  3. No match returns "".
 func FuzzyMatch(input string, pool []string) string {
 	if input == "" || len(pool) == 0 {
@@ -59,6 +88,9 @@ func FuzzyMatch(input string, pool []string) string {
 	bestTier := 4
 	bestRemainder := -1
 	for _, m := range pool {
+		if IsFastModel(m) {
+			continue
+		}
 		cm := canonicalizeModelKey(m)
 		if len(cm) <= len(cInput) || !strings.Contains(cm, cInput) {
 			continue
@@ -89,6 +121,9 @@ func bestQwenFamilyMatch(input string, pool []string) string {
 	bestParams := -1
 	bestVariant := -1
 	for _, model := range pool {
+		if IsFastModel(model) {
+			continue
+		}
 		candidate := canonicalizeModelKey(model)
 		if !strings.Contains(candidate, input) {
 			continue
