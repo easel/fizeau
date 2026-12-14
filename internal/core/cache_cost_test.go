@@ -2,9 +2,7 @@ package core
 
 import (
 	"context"
-	"go/ast"
-	"go/parser"
-	"go/token"
+	"reflect"
 	"testing"
 
 	"github.com/easel/fizeau/telemetry"
@@ -12,43 +10,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestModelPricingHasCacheFields is an AST guard pinning CacheReadPerM and
-// CacheWritePerM on core.ModelPricing so cache-cost attribution has a typed
-// home. Bead D (agent-6e2ebcdb) AC#1.
+// TestModelPricingHasCacheFields checks the cache price dimensions
+// available through the core alias of the shared pricing table.
 func TestModelPricingHasCacheFields(t *testing.T) {
-	requireStructHasFieldCore(t, "pricing.go", "ModelPricing", "CacheReadPerM")
-	requireStructHasFieldCore(t, "pricing.go", "ModelPricing", "CacheWritePerM")
-}
-
-func requireStructHasFieldCore(t *testing.T, file, structName, field string) {
-	t.Helper()
-	fset := token.NewFileSet()
-	parsed, err := parser.ParseFile(fset, file, nil, parser.AllErrors)
-	if err != nil {
-		t.Fatalf("parse %s: %v", file, err)
-	}
-	var found bool
-	ast.Inspect(parsed, func(n ast.Node) bool {
-		ts, ok := n.(*ast.TypeSpec)
-		if !ok || ts.Name.Name != structName {
-			return true
+	pricing := reflect.TypeFor[ModelPricing]()
+	for _, field := range []string{"CacheReadPerM", "CacheWritePerM"} {
+		got, ok := pricing.FieldByName(field)
+		if !ok || got.Type.Kind() != reflect.Float64 {
+			t.Errorf("ModelPricing.%s must be a float64 field", field)
 		}
-		st, ok := ts.Type.(*ast.StructType)
-		if !ok {
-			return true
-		}
-		for _, f := range st.Fields.List {
-			for _, name := range f.Names {
-				if name.Name == field {
-					found = true
-					return false
-				}
-			}
-		}
-		return false
-	})
-	if !found {
-		t.Fatalf("expected struct %s in %s to declare field %s", structName, file, field)
 	}
 }
 
