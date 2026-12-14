@@ -1257,14 +1257,7 @@ func annotateChatSpan(span trace.Span, resp Response) {
 		attrs = appendStringAttr(attrs, telemetry.KeyReasoningEmitted, string(resp.Attempt.ReasoningEmitted))
 		attrs = appendStringAttr(attrs, telemetry.KeyServerAddress, resp.Attempt.ServerAddress)
 		attrs = appendIntAttr(attrs, telemetry.KeyServerPort, resp.Attempt.ServerPort)
-		if resp.Attempt.Timing != nil {
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingFirstTokenMS, resp.Attempt.Timing.FirstToken)
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingQueueMS, resp.Attempt.Timing.Queue)
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingPrefillMS, resp.Attempt.Timing.Prefill)
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingGenerationMS, resp.Attempt.Timing.Generation)
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingCacheReadMS, resp.Attempt.Timing.CacheRead)
-			attrs = appendDurationMSAttr(attrs, telemetry.KeyTimingCacheWriteMS, resp.Attempt.Timing.CacheWrite)
-		}
+		attrs = appendChatTiming(attrs, resp.Attempt.Timing)
 	}
 	if resp.Usage.Input > 0 || resp.Usage.Output > 0 || resp.Usage.CacheRead > 0 || resp.Usage.CacheWrite > 0 {
 		attrs = appendIntAttr(attrs, telemetry.KeyUsageInput, resp.Usage.Input)
@@ -1365,10 +1358,39 @@ func appendIntAttr(dst []attribute.KeyValue, key string, value int) []attribute.
 	return append(dst, attribute.Int(key, value))
 }
 
-func appendDurationMSAttr(dst []attribute.KeyValue, key string, value *time.Duration) []attribute.KeyValue {
-	if value == nil {
+func appendChatTiming(dst []attribute.KeyValue, timing *TimingBreakdown) []attribute.KeyValue {
+	if timing == nil {
 		return dst
 	}
-	ms := float64(*value) / float64(time.Millisecond)
-	return append(dst, attribute.Float64(key, ms))
+	fields := []struct {
+		name  string
+		key   string
+		value *time.Duration
+	}{
+		{"first_token_ms", telemetry.KeyTimingFirstTokenMS, timing.FirstToken},
+		{"queue_ms", telemetry.KeyTimingQueueMS, timing.Queue},
+		{"prefill_ms", telemetry.KeyTimingPrefillMS, timing.Prefill},
+		{"generation_ms", telemetry.KeyTimingGenerationMS, timing.Generation},
+		{"cache_read_ms", telemetry.KeyTimingCacheReadMS, timing.CacheRead},
+		{"cache_write_ms", telemetry.KeyTimingCacheWriteMS, timing.CacheWrite},
+	}
+	present := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if field.value != nil {
+			dst = append(dst, attribute.Float64(field.key, float64(*field.value)/float64(time.Millisecond)))
+			present = append(present, field.name)
+		}
+	}
+	if len(present) == 0 {
+		return dst
+	}
+	source := timing.Source
+	if source == "" {
+		source = "provider_reported"
+	}
+	availability := "partial"
+	if len(present) == len(fields) || (source == "harness_measured" && timing.FirstToken != nil && timing.Generation != nil) {
+		availability = "available"
+	}
+	return append(dst, attribute.String(telemetry.KeyTimingSource, source), attribute.String(telemetry.KeyTimingAvailability, availability), attribute.StringSlice(telemetry.KeyTimingAvailableFields, present))
 }

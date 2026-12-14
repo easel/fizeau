@@ -284,6 +284,7 @@ type CostAttribution struct {
 // TimingBreakdown captures optional provider timing windows for one internal
 // attempt.
 type TimingBreakdown struct {
+	Source     string         `json:"source,omitempty"`
 	FirstToken *time.Duration `json:"first_token,omitempty"`
 	Queue      *time.Duration `json:"queue,omitempty"`
 	Prefill    *time.Duration `json:"prefill,omitempty"`

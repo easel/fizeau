@@ -53,6 +53,9 @@ const (
 	KeyCostReasoningAmount   = "ddx.cost.reasoning_amount"
 	KeyCostPricingRef        = "ddx.cost.pricing_ref"
 	KeyCostRaw               = "ddx.cost.raw"
+	KeyTimingAvailability    = "ddx.timing.availability"
+	KeyTimingSource          = "ddx.timing.source"
+	KeyTimingAvailableFields = "ddx.timing.available_fields"
 	KeyTimingFirstTokenMS    = "ddx.timing.first_token_ms"
 	KeyTimingQueueMS         = "ddx.timing.queue_ms"
 	KeyTimingPrefillMS       = "ddx.timing.prefill_ms"
@@ -289,6 +292,7 @@ func (r *runtime) StartChat(ctx context.Context, attrs ChatSpan) (context.Contex
 	opts := []trace.SpanStartOption{
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(chatAttributes(merged)...),
+		trace.WithAttributes(attribute.String(KeyTimingAvailability, "unknown"), attribute.String(KeyTimingSource, "unknown")),
 	}
 	if !merged.StartTime.IsZero() {
 		opts = append(opts, trace.WithTimestamp(merged.StartTime))
