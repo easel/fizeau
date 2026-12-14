@@ -2,10 +2,7 @@ package fizeau
 
 import (
 	"context"
-	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
-	quotaimpl "github.com/easel/fizeau/internal/quota"
 	"github.com/easel/fizeau/internal/serviceimpl"
 )
 
@@ -45,15 +42,6 @@ func (s *service) resolveExecuteRouteInternal(ctx context.Context, req ServiceEx
 		DiscoverModels:      subprocessHarnessModelIDs,
 		ResolveModelAlias: func(harness, model string) string {
 			return resolveSubprocessModelAliasWithCatalog(harness, model, catalog)
-		},
-		QuotaForHarness: func(name string, now time.Time) (serviceimpl.ExecuteRouteQuota, bool) {
-			quota, ok := quotaimpl.SubscriptionForHarness(name, now, nil)
-			return serviceimpl.ExecuteRouteQuota{
-				OK:      quota.OK,
-				Present: quota.Present,
-				Fresh:   quota.Fresh,
-				Windows: append([]harnesses.QuotaWindow(nil), quota.Windows...),
-			}, ok
 		},
 	})
 	if failure != nil {

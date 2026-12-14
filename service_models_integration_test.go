@@ -85,8 +85,7 @@ func assertLiveListModelsProvider(t *testing.T, provider liveListModelsProvider)
 	svc, err := fizeau.New(fizeau.ServiceOptions{
 		ServiceConfig: &liveListModelsServiceConfig{provider: provider},
 		// Keep this service-boundary test focused on model listing.
-		QuotaRefreshContext:     liveListModelsCanceledRefreshContext(),
-		QuotaRefreshStartupWait: time.Nanosecond,
+		QuotaRefreshContext: liveListModelsCanceledRefreshContext(),
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

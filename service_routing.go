@@ -932,21 +932,6 @@ func (s *service) routingInputs(ctx context.Context, cat *modelcatalog.Catalog, 
 		st := statusByName[name]
 		entry := routingHarnessEntryFromMetadata(name, cfg, st)
 
-		if qs, ok := quotaimpl.SubscriptionForHarness(name, time.Now(), nil); ok {
-			entry.QuotaOK = qs.OK
-			entry.QuotaStale = qs.Present && !qs.Fresh
-			// Fail-open contract: a subscription harness is hard-gated ONLY on
-			// PROVEN exhaustion (qs.Exhausted). Unknown/stale/unavailable quota
-			// keeps it eligible — QuotaOK=false still demotes it in score.go, so
-			// a healthy harness is preferred, but an unconfirmed-quota harness is
-			// never fabricated into "no viable provider". (Was: =qs.OK, which
-			// collapsed Unknown into the same hard gate as Blocked.)
-			entry.SubscriptionOK = !qs.Exhausted
-			entry.QuotaPercentUsed = qs.PercentUsed
-			entry.QuotaTrend = qs.Trend
-			entry.QuotaReason = qs.Reason
-		}
-
 		entries = append(entries, entry)
 	}
 	successRate, latencyMS := s.routeMetricSignals(now, s.routeAttemptTTL())

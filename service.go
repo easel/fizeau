@@ -12,7 +12,6 @@ import (
 	"github.com/easel/fizeau/internal/routehealth"
 	"github.com/easel/fizeau/internal/routingquality"
 	"github.com/easel/fizeau/internal/serviceimpl"
-	sessionusage "github.com/easel/fizeau/internal/session"
 )
 
 // FizeauService is the entire public Go surface of the fizeau module.
@@ -126,17 +125,7 @@ type ServiceOptions struct {
 	// When nil, those methods return an error.
 	ServiceConfig ServiceConfig
 
-	// QuotaRefreshDebounce is the minimum interval between live quota probes for
-	// a primary subscription harness. Zero uses the service default.
-	QuotaRefreshDebounce time.Duration
-	// QuotaRefreshStartupWait bounds startup waiting when the durable quota
-	// cache is missing, stale, or incomplete. Zero uses the service default.
-	QuotaRefreshStartupWait time.Duration
-	// QuotaRefreshInterval enables periodic refresh for long-running server
-	// processes. Zero disables the timer; cache refresh still happens on startup
-	// and service activity.
-	QuotaRefreshInterval time.Duration
-	// QuotaRefreshContext optionally cancels the periodic server refresh worker.
+	// QuotaRefreshContext optionally cancels background provider health and quota work.
 	// When nil, the worker uses context.Background().
 	QuotaRefreshContext context.Context
 
@@ -985,7 +974,6 @@ type service struct {
 	// routeRunners is the single authority for both route-neutral capability
 	// inventory and exact five-field execution instances.
 	routeRunners         *harnesses.RouteRunnerAuthority
-	refreshScheduler     *routehealth.RefreshScheduler
 	hub                  *serviceimpl.SessionHub
 	continuationLocators *serviceimpl.ContinuationLocatorStore
 
@@ -1153,22 +1141,7 @@ func New(opts ServiceOptions) (FizeauService, error) {
 			logPersistRouteHealthWarning(opts.Logger, opts.PersistRouteHealth, err)
 		}
 	}
-	startupCtx := opts.QuotaRefreshContext
-	if startupCtx == nil {
-		startupCtx = context.Background()
-	}
 	svc.reapStaleHarnessSessions()
-	primaryRefreshPolicy := routehealth.DefaultPrimaryQuotaRefreshPolicy()
-	if opts.QuotaRefreshDebounce > 0 {
-		primaryRefreshPolicy.Debounce = opts.QuotaRefreshDebounce
-	}
-	if opts.QuotaRefreshStartupWait > 0 {
-		primaryRefreshPolicy.StartupWait = opts.QuotaRefreshStartupWait
-	}
-	primaryRefreshPolicy.Interval = opts.QuotaRefreshInterval
-	svc.refreshScheduler = routehealth.NewRefreshScheduler(serviceimpl.LegacyProbeLookup(svc.harnessByName), svc.registry.Names())
-	svc.refreshScheduler.ConfigurePrimaryQuotaRefresh(primaryRefreshPolicy)
-	svc.refreshScheduler.Start(startupCtx)
 	svc.startQuotaRecoveryProbeLoop()
 	svc.startAlivenessProbeLoop()
 	return svc, nil
@@ -1222,215 +1195,6 @@ func supportedReasoning(cfg harnesses.HarnessConfig) []string {
 	return append([]string(nil), cfg.ReasoningLevels...)
 }
 
-// claudeQuotaState reads the registered claude harness's QuotaStatus and
-// projects it onto the public CONTRACT-003 QuotaState surface via the
-// service_projection helpers. Per CONTRACT-004, the harness owns the
-// State enum and routing semantics; this method is the public-surface
-// projection — it neither inspects per-harness snapshot fields nor
-// re-derives status from Windows.
-func (s *service) claudeQuotaState(ctx context.Context) *QuotaState {
-	qh, ok := s.harnessByName("claude").(harnesses.QuotaHarness)
-	if !ok {
-		return nil
-	}
-	status, err := qh.QuotaStatus(ctx, s.now())
-	if err != nil {
-		return &QuotaState{
-			Status: "error",
-			LastError: &StatusError{
-				Type:      "error",
-				Detail:    err.Error(),
-				Source:    "claude.QuotaStatus",
-				Timestamp: time.Now().UTC(),
-			},
-		}
-	}
-	return projectQuotaStatus(status)
-}
-
-// claudeAccountStatus reads the registered claude harness's
-// AccountStatus and projects it through service_projection helpers.
-// When the underlying snapshot carries no auth evidence (cold cache or
-// empty snapshot), the projection returns a zero-valued AccountStatus;
-// callers preserved the legacy nil-for-absent contract by returning nil
-// in that case.
-func (s *service) claudeAccountStatus(ctx context.Context) *AccountStatus {
-	ah, ok := s.harnessByName("claude").(harnesses.AccountHarness)
-	if !ok {
-		return nil
-	}
-	snapshot, err := ah.AccountStatus(ctx, s.now())
-	if err != nil {
-		return nil
-	}
-	if !snapshot.Authenticated && !snapshot.Unauthenticated && snapshot.Email == "" && snapshot.PlanType == "" && snapshot.Detail == "" {
-		return nil
-	}
-	return projectAccountSnapshot(snapshot)
-}
-
-// codexQuotaState reads codex quota evidence through the CONTRACT-004
-// QuotaHarness interface and projects it onto the public QuotaState.
-func (s *service) codexQuotaState(ctx context.Context) *QuotaState {
-	qh, ok := s.harnessByName("codex").(harnesses.QuotaHarness)
-	if !ok {
-		return unavailableQuotaState("codex quota cache", "codex quota harness not registered")
-	}
-	status, err := qh.QuotaStatus(ctx, time.Now())
-	if err != nil {
-		return unavailableQuotaState("codex quota cache", err.Error())
-	}
-	if status.State == harnesses.QuotaUnavailable {
-		return unavailableQuotaState("codex quota cache", "codex quota cache unavailable")
-	}
-	windows := append([]harnesses.QuotaWindow(nil), status.Windows...)
-	return &QuotaState{
-		Windows:    windows,
-		CapturedAt: status.CapturedAt,
-		Fresh:      status.Fresh,
-		Source:     status.Source,
-		Status:     quotaStatus(status.Fresh, windows),
-	}
-}
-
-func (s *service) codexAccountStatus(ctx context.Context) *AccountStatus {
-	ah, ok := s.harnessByName("codex").(harnesses.AccountHarness)
-	if !ok {
-		return nil
-	}
-	snap, err := ah.AccountStatus(ctx, time.Now())
-	if err != nil {
-		return nil
-	}
-	if !snap.Authenticated && !snap.Unauthenticated {
-		return nil
-	}
-	return &AccountStatus{
-		Authenticated:   snap.Authenticated,
-		Unauthenticated: snap.Unauthenticated,
-		Email:           snap.Email,
-		PlanType:        snap.PlanType,
-		OrgName:         snap.OrgName,
-		Source:          snap.Source,
-		CapturedAt:      snap.CapturedAt,
-		Fresh:           snap.Fresh,
-		Detail:          snap.Detail,
-	}
-}
-
-// geminiQuotaState reads quota status through the AccountHarness interface
-// and projects it onto the public CONTRACT-003 QuotaState surface. When the
-// cache is absent or harness not registered, returns an unavailable state.
-func (s *service) geminiQuotaState(ctx context.Context) *QuotaState {
-	qh, ok := s.harnessByName("gemini").(harnesses.QuotaHarness)
-	if !ok {
-		return unavailableQuotaState("gemini quota cache", "gemini quota harness not registered")
-	}
-	status, err := qh.QuotaStatus(ctx, s.now())
-	if err != nil {
-		return unavailableQuotaState("gemini quota cache", err.Error())
-	}
-	if status.State == harnesses.QuotaUnavailable {
-		return unavailableQuotaState("gemini quota cache", "gemini quota cache unavailable")
-	}
-	return projectQuotaStatus(status)
-}
-
-// geminiAccountStatus reads account state through the AccountHarness interface
-// and projects it onto the public CONTRACT-003 AccountStatus surface.
-func (s *service) geminiAccountStatus(ctx context.Context) *AccountStatus {
-	ah, ok := s.harnessByName("gemini").(harnesses.AccountHarness)
-	if !ok {
-		return nil
-	}
-	snapshot, err := ah.AccountStatus(ctx, s.now())
-	if err != nil {
-		return nil
-	}
-	if !snapshot.Authenticated && !snapshot.Unauthenticated && snapshot.Email == "" && snapshot.PlanType == "" && snapshot.Detail == "" {
-		return nil
-	}
-	return projectAccountSnapshot(snapshot)
-}
-
-func (s *service) codexUsageWindows() []UsageWindow {
-	return s.harnessUsageWindows("codex")
-}
-
-func (s *service) geminiUsageWindows() []UsageWindow {
-	out := make([]UsageWindow, 0, 3)
-	for _, since := range []string{"today", "7d", "30d"} {
-		window := s.harnessUsageWindow("gemini", since)
-		if window != nil {
-			out = append(out, *window)
-		}
-	}
-	return out
-}
-
-func (s *service) harnessUsageWindows(provider string) []UsageWindow {
-	window := s.harnessUsageWindow(provider, "30d")
-	if window == nil {
-		return nil
-	}
-	return []UsageWindow{*window}
-}
-
-func (s *service) harnessUsageWindow(provider, since string) *UsageWindow {
-	logDir := s.serviceSessionLogDir()
-	if logDir == "" {
-		return nil
-	}
-	now := s.now()
-	report, err := sessionusage.AggregateUsage(logDir, sessionusage.UsageOptions{Since: since, Now: now})
-	if err != nil || report == nil {
-		return nil
-	}
-	var total sessionusage.UsageRow
-	for _, row := range report.Rows {
-		if row.Provider != provider {
-			continue
-		}
-		total.Sessions += row.Sessions
-		total.SuccessSessions += row.SuccessSessions
-		total.FailedSessions += row.FailedSessions
-		total.InputTokens += row.InputTokens
-		total.OutputTokens += row.OutputTokens
-		total.TotalTokens += row.TotalTokens
-		total.CacheReadTokens += row.CacheReadTokens
-		total.CacheWriteTokens += row.CacheWriteTokens
-		total.UnknownCostSessions += row.UnknownCostSessions
-		if row.KnownCostUSD == nil || total.UnknownCostSessions > 0 {
-			total.KnownCostUSD = nil
-		} else {
-			if total.KnownCostUSD == nil {
-				total.KnownCostUSD = new(float64)
-			}
-			*total.KnownCostUSD += *row.KnownCostUSD
-		}
-	}
-	if total.Sessions == 0 {
-		return nil
-	}
-	window := UsageWindow{
-		Name:                since,
-		Source:              logDir,
-		CapturedAt:          now,
-		Fresh:               true,
-		InputTokens:         total.InputTokens,
-		OutputTokens:        total.OutputTokens,
-		TotalTokens:         total.TotalTokens,
-		CacheReadTokens:     total.CacheReadTokens,
-		CacheWriteTokens:    total.CacheWriteTokens,
-		KnownCostUSD:        total.KnownCostUSD,
-		UnknownCostSessions: total.UnknownCostSessions,
-	}
-	if total.KnownCostUSD != nil {
-		window.CostUSD = *total.KnownCostUSD
-	}
-	return &window
-}
-
 func (s *service) serviceSessionLogDir() string {
 	if s == nil {
 		return ""
@@ -1443,24 +1207,8 @@ func (s *service) serviceSessionLogDir() string {
 	return serviceimpl.SessionLogDir(s.opts.SessionLogDir, configDir)
 }
 
-func unavailableQuotaState(source, detail string) *QuotaState {
-	return &QuotaState{
-		Source: source,
-		Status: "unavailable",
-		LastError: &StatusError{
-			Type:      "unavailable",
-			Detail:    detail,
-			Source:    source,
-			Timestamp: time.Now().UTC(),
-		},
-	}
-}
-
 // ListHarnesses returns metadata for every registered harness.
 func (s *service) ListHarnesses(ctx context.Context) ([]HarnessInfo, error) {
-	if s.refreshScheduler != nil {
-		s.refreshScheduler.RequestPrimaryQuotaRefresh(ctx)
-	}
 	statuses := s.registry.Discover()
 
 	// Index statuses by name for O(1) lookup.
@@ -1498,21 +1246,6 @@ func (s *service) ListHarnesses(ctx context.Context) ([]HarnessInfo, error) {
 		}
 		if !st.Available {
 			info.LastError = statusError(st.Error, "harness discovery", time.Now())
-		}
-
-		// Populate live Quota for harnesses that have durable quota caches.
-		switch name {
-		case "claude":
-			info.Quota = s.claudeQuotaState(ctx)
-			info.Account = s.claudeAccountStatus(ctx)
-		case "codex":
-			info.Quota = s.codexQuotaState(ctx)
-			info.Account = s.codexAccountStatus(ctx)
-			info.UsageWindows = s.codexUsageWindows()
-		case "gemini":
-			info.Quota = s.geminiQuotaState(ctx)
-			info.Account = s.geminiAccountStatus(ctx)
-			info.UsageWindows = s.geminiUsageWindows()
 		}
 
 		out = append(out, info)

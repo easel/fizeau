@@ -2234,8 +2234,8 @@ func rootHarnessCapabilityMechanicNames() map[string]bool {
 
 // TestRootSubscriptionQuotaOwnershipBoundary prevents the deleted quota
 // adapter from returning under another filename. Root routing seams consume
-// the API-neutral internal/quota projection directly; subscription quota math
-// and projection helpers remain internal implementation details.
+// native provider quota evidence. Subscription quota projection is retained
+// only inside the routing implementation.
 func TestRootSubscriptionQuotaOwnershipBoundary(t *testing.T) {
 	if _, err := os.Stat("service_subscription_quota.go"); err == nil {
 		t.Fatal("obsolete root implementation file service_subscription_quota.go still exists")
@@ -2266,17 +2266,8 @@ func TestRootSubscriptionQuotaOwnershipBoundary(t *testing.T) {
 		})
 	}
 
-	wantCalls := map[string]int{
-		"service_execute_route.go": 1,
-		"service_routing.go":       1,
-	}
-	if len(directCalls) != len(wantCalls) {
-		t.Fatalf("direct internal/quota SubscriptionForHarness calls = %v, want %v", directCalls, wantCalls)
-	}
-	for path, want := range wantCalls {
-		if got := directCalls[path]; got != want {
-			t.Errorf("%s direct internal/quota SubscriptionForHarness calls = %d, want %d", path, got, want)
-		}
+	if len(directCalls) != 0 {
+		t.Fatalf("root contains retired quota projection calls: %v", directCalls)
 	}
 }
 
