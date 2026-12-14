@@ -106,7 +106,6 @@ var approvedProductionInternalImports = []string{
 	"github.com/easel/fizeau/internal/corpus",
 	"github.com/easel/fizeau/internal/discoverycache",
 	"github.com/easel/fizeau/internal/modelcatalog",
-	"github.com/easel/fizeau/internal/modelregistry",
 	"github.com/easel/fizeau/internal/observations",
 	"github.com/easel/fizeau/internal/productinfo",
 	"github.com/easel/fizeau/internal/prompt",
