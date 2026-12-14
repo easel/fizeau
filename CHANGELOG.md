@@ -5,6 +5,26 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Removed all bundled subprocess harnesses and PTY quota probes. Configure native
+  API or local HTTP providers for execution. Removed the OpenCode and Pi import
+  packages, CLI imports, harness listing command, and harness selection flags.
+  See the [migration guide](docs/native-only-migration.md) for every removed
+  exported symbol, command, and flag.
+
+### Added
+
+- Public `catalog` and `routing` packages, offline calibration ingestion in
+  `catalogdist`, and a native corpus benchmark driver.
+- Embedded catalog `2026-12-14.1` with exact explicit pinning required for Fast
+  SKUs. Chat telemetry identifies available timing phases and their source.
+
+### Fixed
+
+- Removed the retired PTY cassette freshness gate. Native provider and service
+  contract tests remain in the release verification suite.
+
 ## [v0.17.5] — 2026-09-21
 
 ### Fixed

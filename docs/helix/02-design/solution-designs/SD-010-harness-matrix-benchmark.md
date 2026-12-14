@@ -25,6 +25,11 @@ ddx:
 
 # Solution Design: SD-010 — Multi-Harness × Model Matrix Benchmark
 
+## Native benchmark commands
+
+Use `fiz-bench run` or `fiz-bench sweep` to measure native provider and model combinations. Reading historical profiles still accepts the cached-input price as the cache-read rate. New profiles can supply `cache_read_usd_per_mtok` and `cache_write_usd_per_mtok` independently.
+
+
 **Bead**: agent-fab7feae (Author SD-010 — Multi-Harness × Model Matrix Benchmark)
 **Type**: Design spec (normative)
 **Status**: Draft — superseded for official fiz-wrapper comparisons by

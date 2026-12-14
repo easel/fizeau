@@ -24,6 +24,9 @@ ddx:
 ---
 # ADR-013: `claude-tui` PTY Harness as a Fork of `claude`
 
+This ADR records the historical Claude TUI design. The native-only release removes the TUI and its default routing preference. Configure the native Anthropic API provider to run Claude models.
+
+
 | Date | Status | Deciders | Related | Confidence |
 |------|--------|----------|---------|------------|
 | 2026-05-14 | Withdrawn pending CONTRACT-004 | Fizeau maintainers | ADR-002, ADR-004, ADR-011, ADR-014, CONTRACT-004 | Medium |

@@ -14,32 +14,31 @@ fiz route-status [flags]
 ### Options
 
 ```
-      --axis string      With --overrides, filter rows to this axis
-      --harness string   Pin a specific harness
-  -h, --help             help for route-status
-      --overrides        Print override_class_breakdown over a time window
-      --policy string    Routing policy (named power shortcut; use --min-power / --max-power for exact bounds)
-      --since string     Time window for --overrides mode
+      --axis string              With --overrides, filter rows to this axis
+  -h, --help[=true|false]        help for route-status
+      --overrides[=true|false]   Print override_class_breakdown over a time window
+      --policy string            Routing policy (named power shortcut; use --min-power / --max-power for exact bounds)
+      --since string             Time window for --overrides mode
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --allow-deprecated-model   Allow deprecated model catalog references
-      --cost-cap-usd float       Per-run cost cap in USD; halts the loop with status=budget_halted before the next request when running + projected cost reaches this limit (0 = no cap; env: FIZEAU_COST_CAP_USD)
-      --json                     Output result as JSON
-      --list-models              List available models with routing metadata
-      --max-iter int             Max iterations
-      --max-power int            Maximum catalog model power for automatic routing
-      --min-power int            Minimum catalog model power for automatic routing
-      --model string             Model route key or explicit concrete model override
-  -p, --p string                 Prompt (use @file to read from file)
-      --preset string            System prompt preset
-      --provider string          Named provider from config
-      --reasoning string         Reasoning control
-      --system string            System prompt
-      --version                  Print version
-      --work-dir string          Working directory
+      --allow-deprecated-model[=true|false]   Allow deprecated model catalog references
+      --cost-cap-usd float                    Per-run cost cap in USD; halts the loop with status=budget_halted before the next request when running + projected cost reaches this limit (0 = no cap; env: FIZEAU_COST_CAP_USD)
+      --json[=true|false]                     Output result as JSON
+      --list-models[=true|false]              List available models with routing metadata
+      --max-iter int                          Max iterations
+      --max-power int                         Maximum catalog model power for automatic routing
+      --min-power int                         Minimum catalog model power for automatic routing
+      --model string                          Model route key or explicit concrete model override
+  -p, --p string                              Prompt (use @file to read from file)
+      --preset string                         System prompt preset
+      --provider string                       Named provider from config
+      --reasoning string                      Reasoning control
+      --system string                         System prompt
+      --version[=true|false]                  Print version
+      --work-dir string                       Working directory
 ```
 
 ### SEE ALSO

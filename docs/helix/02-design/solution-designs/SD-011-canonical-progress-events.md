@@ -19,6 +19,11 @@ ddx:
 ---
 # Solution Design: SD-011 — Canonical Progress Events
 
+## Session progress token fields
+
+Native progress records expose four token counters as `input_tokens`, `output_tokens`, `cache_read_tokens`, and `cache_write_tokens` when the service has usage evidence.
+
+
 **Requirement**: FEAT-005 session logging and replay; CONTRACT-003 service
 events; ADR-008 transcript/progress ownership.
 

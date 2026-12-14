@@ -41,80 +41,22 @@ needed — start LM Studio with a tool-capable model loaded, then run:
 fiz -p "Read main.go and tell me the package name"
 ```
 
-## 3. What's installed?
+## 3. Inspect native providers
 
-`fiz` probes your `$PATH` at startup and discovers which agent CLI
-wrappers are available. List the result with:
-
-```bash
-fiz harnesses
-```
-
-Sample output on a machine with the Claude and Codex CLIs installed:
-
-```
-NAME      TYPE        BILLING       STATUS       MODEL                ROUTE
-codex     subprocess  subscription  available    gpt-5.4              yes
-claude    subprocess  subscription  available    claude-sonnet-4-6    yes
-opencode  subprocess  subscription  unavailable  opencode/gpt-5.4     no
-fiz       native      per_token     available    -                    yes
-pi        subprocess  subscription  unavailable  gemini-2.5-flash     no
-gemini    subprocess  subscription  unavailable  gemini-2.5-flash     no
-```
-
-* **STATUS** is `available` when the binary resolves on `$PATH`,
-  `unavailable` when it doesn't. Embedded harnesses (`fiz`) and
-  HTTP-only providers (`openrouter`, `lmstudio`, …) are always shown
-  as available because they have no CLI to probe for.
-* **ROUTE** is `yes` when the harness is eligible for automatic
-  routing under the default policy.
-
-Pass `--json` for the same data in machine-readable form:
+Use `fiz providers` to see configured providers and `fiz models` to inspect
+their model inventory. Select a provider and exact model for a single run:
 
 ```bash
-fiz harnesses --json
+fiz run --provider anthropic --model claude-sonnet-4-6 -p "summarize git log -n 5"
 ```
 
-No configuration is required to enable detection — installing `claude`
-or `codex` is enough. There is no harness path to set in
-`.fizeau/config.yaml`; if you uninstall a wrapper, its row flips back
-to `unavailable` on the next run.
+See [routing](routing/) for policy selection, local endpoints, and provider
+quota evidence.
 
-## 4. Wrapping `claude`, `codex`, `pi`, `opencode`
-
-When `fiz` finds one of these CLIs on your `$PATH`, it becomes a
-routing target. The default preference order is:
-
-```
-codex → claude → opencode → fiz → pi → gemini
-```
-
-If both `codex` and `claude` are installed, `fiz` prefers `codex` for
-unpinned requests. To force a specific harness for one run:
-
-```bash
-fiz --harness claude -p "summarize git log -n 5"
-```
-
-To force a specific concrete model (which implies its harness):
-
-```bash
-fiz --model claude-sonnet-4-6 -p "..."
-```
-
-Each wrapped harness contributes its native subscription quota to the
-routing decision: `fiz` reads `claude --usage` / `codex --status` /
-similar so a quota-exhausted harness is skipped. See the
-[routing documentation](routing/) for the full decision flow.
-
-If a CLI is installed but not authenticated, `fiz` surfaces the
-provider's own auth error in the session log — log in with the wrapped
-CLI directly (`claude login`, `codex login`, …) and re-run.
-
-## 5. As a Go library
+## 4. As a Go library
 
 `fiz` is a thin CLI over the `github.com/easel/fizeau` package. The
-same routing, harness-detection, and execution machinery runs
+same routing and native execution machinery runs
 in-process:
 
 ```go

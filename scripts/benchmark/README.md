@@ -3,11 +3,10 @@
 This directory contains the TerminalBench 2.1 benchmark driver, profiles,
 bench-sets, adapters, and task subsets for evaluating `fiz`.
 
-The execution path is `./benchmark` (shell driver), governed by
+The TerminalBench matrix uses the `./benchmark` shell driver under
 [ADR-016](../../docs/helix/02-design/adr/ADR-016-cells-are-self-describing-evidence.md).
-`cmd/bench` survives only as analytics tooling (`aggregate`,
-`import-evidence`, `validate`, `plan --json`); it no longer owns cell
-execution.
+The Go benchmark CLI runs native corpus sweeps and handles evidence,
+reports, matrix aggregation, and indexes.
 
 ## Active Entry Point
 
@@ -41,8 +40,15 @@ Rules (per ADR-016):
 2. The cell directory is created only when the cell is about to start.
 3. `validate` is fast and offline (schema + cross-reference only).
 4. `preflight` is the only command that probes endpoints.
-5. Manifest reading happens in one place: `fiz-bench plan --json` emits
+5. The script planner emits
    JSON, the shell consumes JSON, never YAML.
+
+## Native corpus benchmarks
+
+Run `fiz-bench run --provider <name> --seed 1` to evaluate the configured
+provider's discovered native models against the Go corpus. `sweep` uses
+the same driver. Results retain runtime properties, measured cost provenance,
+and the base seed. The ATIF scorer remains available as `fiz-benchscore`.
 
 ## Authoring a Profile
 
@@ -134,7 +140,7 @@ state.
 
 ## Consolidating Existing Results
 
-Use `fiz-bench aggregate` and `fiz-bench import-evidence` to scan historical
+Use `fiz-bench matrix-aggregate` and `fiz-bench evidence` to scan historical
 `benchmark-results/**/report.json` files and emit indexes / aggregate
 summaries. These commands read embedded `cell.profile.*` metadata directly
 — there is no separate profile-YAML join step.

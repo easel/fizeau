@@ -8,6 +8,11 @@ ddx:
 ---
 # Product Requirements Document — Fizeau
 
+## Native headless execution
+
+Fizeau discovers and selects native API and local HTTP providers under the caller's policy and pins. Callers own cross-route retry and orchestration. Interactive terminal execution and subprocess quota collection have been removed.
+
+
 ## Summary
 
 Fizeau exists for three reasons that build on each other:

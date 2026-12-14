@@ -17,6 +17,11 @@ ddx:
 ---
 # CONTRACT-003: FizeauService Service Interface
 
+## Native execution surface
+
+The service facade retains Execute, Continue, and PreparePortableRuntime. The target inventory describes the embedded execution engine and HTTP provider targets. The service rejects requests for retired subprocess runners. Native execution retains the documented event, token, cost, and replay contracts.
+
+
 **Status:** Draft
 **Contract Version:** v0.15 (next product API)
 **Owner:** Fizeau maintainers

@@ -14,6 +14,11 @@ ddx:
 ---
 # CONTRACT-004: Harness Implementation Contract
 
+## Applicability after subprocess removal
+
+The live Fizeau service dispatches native providers. The subprocess runner, quota probe, cassette, and CLI launch requirements below describe the retired adapters. Native providers use the core provider interfaces and report normalized evidence through the service.
+
+
 | Field | Value |
 |-------|-------|
 | Status | Draft |

@@ -14,30 +14,29 @@ fiz catalog observations [flags]
 ### Options
 
 ```
-      --format string     Output format: json
-  -h, --help              help for observations
-      --model string      Filter by model
-      --provider string   Filter by provider
+      --format string       Output format: json
+  -h, --help[=true|false]   help for observations
+      --model string        Filter by model
+      --provider string     Filter by provider
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --allow-deprecated-model   Allow deprecated model catalog references
-      --cost-cap-usd float       Per-run cost cap in USD; halts the loop with status=budget_halted before the next request when running + projected cost reaches this limit (0 = no cap; env: FIZEAU_COST_CAP_USD)
-      --harness string           Harness hard pin (selects a specific harness)
-      --json                     Output result as JSON
-      --list-models              List available models with routing metadata
-      --max-iter int             Max iterations
-      --max-power int            Maximum catalog model power for automatic routing
-      --min-power int            Minimum catalog model power for automatic routing
-  -p, --p string                 Prompt (use @file to read from file)
-      --policy string            Routing policy (cheap, default, smart, or air-gapped)
-      --preset string            System prompt preset
-      --reasoning string         Reasoning control
-      --system string            System prompt
-      --version                  Print version
-      --work-dir string          Working directory
+      --allow-deprecated-model[=true|false]   Allow deprecated model catalog references
+      --cost-cap-usd float                    Per-run cost cap in USD; halts the loop with status=budget_halted before the next request when running + projected cost reaches this limit (0 = no cap; env: FIZEAU_COST_CAP_USD)
+      --json[=true|false]                     Output result as JSON
+      --list-models[=true|false]              List available models with routing metadata
+      --max-iter int                          Max iterations
+      --max-power int                         Maximum catalog model power for automatic routing
+      --min-power int                         Minimum catalog model power for automatic routing
+  -p, --p string                              Prompt (use @file to read from file)
+      --policy string                         Routing policy (cheap, default, smart, or air-gapped)
+      --preset string                         System prompt preset
+      --reasoning string                      Reasoning control
+      --system string                         System prompt
+      --version[=true|false]                  Print version
+      --work-dir string                       Working directory
 ```
 
 ### SEE ALSO
