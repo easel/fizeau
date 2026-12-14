@@ -1,6 +1,6 @@
 version: 5
-generated_at: '2026-04-27T00:00:00Z'
-catalog_version: 2026-05-08.1
+generated_at: '2026-12-14T00:00:00Z'
+catalog_version: 2026-12-14.1
 sampling_profiles:
   code:
     temperature: 0.6

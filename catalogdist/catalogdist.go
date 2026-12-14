@@ -28,6 +28,7 @@ type Index struct {
 
 // BuildOptions configures catalog bundle generation.
 type BuildOptions struct {
+	Calibration     []modelcatalog.CalibrationRecord
 	ManifestPath    string
 	OutputDir       string
 	Channel         string
@@ -52,6 +53,12 @@ func Build(opts BuildOptions) (Index, error) {
 	data, err := os.ReadFile(opts.ManifestPath)
 	if err != nil {
 		return Index{}, fmt.Errorf("catalogdist: read manifest: %w", err)
+	}
+	if len(opts.Calibration) > 0 {
+		data, err = modelcatalog.ApplyCalibration(data, opts.Calibration)
+		if err != nil {
+			return Index{}, err
+		}
 	}
 	catalog, err := modelcatalog.Load(modelcatalog.LoadOptions{
 		ManifestPath:    opts.ManifestPath,
