@@ -21,6 +21,7 @@ import (
 	"github.com/easel/fizeau/internal/harnesses"
 	"github.com/easel/fizeau/internal/harnesses/anthropic"
 	"github.com/easel/fizeau/internal/harnesses/ptyquota"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 	"github.com/easel/fizeau/internal/pty/cassette"
 	"github.com/easel/fizeau/internal/pty/session"
@@ -73,7 +74,12 @@ type Harness struct {
 	// harness resolves "claude" from PATH for both execution and portable
 	// runtime discovery.
 	Binary string
+
+	// DiscoveryCache overrides model discovery evidence in tests.
+	DiscoveryCache *harnesses.ModelDiscoveryCache
 }
+
+const fallbackDefaultModel = "claude-sonnet-4-6"
 
 // PortableRuntimeStructure describes this actual runner without probing PATH.
 func (h *Harness) PortableRuntimeStructure() harnesses.PortableRuntimeStructure {
@@ -92,7 +98,7 @@ func (h *Harness) Info() harnesses.HarnessInfo {
 		Available:            false,
 		IsSubscription:       true,
 		AutoRoutingEligible:  true,
-		DefaultModel:         "claude-sonnet-4-6",
+		DefaultModel:         fallbackDefaultModel,
 		SupportedPermissions: []string{"unrestricted"},
 		CostClass:            "medium",
 	}
@@ -195,12 +201,13 @@ func (h *Harness) runTurn(ctx context.Context, req harnesses.ExecuteRequest, eve
 		}
 	}
 
-	// Honor req.Model: launch the interactive TUI on the resolved tier model so
-	// a default-policy (sonnet-tier) route actually EXECUTES that model rather
-	// than whatever the account default happens to be. The resolved catalog
-	// surface ID (e.g. "sonnet-4.6"/"opus-4.8") is mapped to the CLI-acceptable
-	// model token claude's --model flag accepts (an alias or full ID).
-	cliModel := claudeTuiLaunchModel(req.Model)
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(h.DiscoveryCache, "claude-tui", modelcatalog.SurfaceClaudeCode, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		seq++
+		emitFinalEvent(eventChan, seq, startTime, "error", modelResolution.Error, 1)
+		return
+	}
+	cliModel := claudeTuiLaunchModel(modelResolution.ResolvedModel)
 	args := buildLaunchArgs(settingsJSON, cliModel)
 	command, args, env, portableLaunch, err := h.resolveLaunch(args)
 	if err != nil {
