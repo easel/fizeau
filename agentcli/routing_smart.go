@@ -840,7 +840,6 @@ func cmdRouteStatus(workDir string, args []string) int {
 	policy := fs.String("policy", "", "Routing policy (named power shortcut; use --min-power / --max-power for exact bounds)")
 	model := fs.String("model", "", "Pin a specific model")
 	provider := fs.String("provider", "", "Pin a specific provider")
-	harness := fs.String("harness", "", "Pin a specific harness")
 	minPower := fs.Int("min-power", 0, "Minimum catalog model power for automatic routing")
 	maxPower := fs.Int("max-power", 0, "Maximum catalog model power for automatic routing")
 	jsonOut := fs.Bool("json", false, "Output JSON")
@@ -884,7 +883,6 @@ func cmdRouteStatus(workDir string, args []string) int {
 		Policy:   *policy,
 		Model:    *model,
 		Provider: *provider,
-		Harness:  *harness,
 		MinPower: *minPower,
 		MaxPower: *maxPower,
 	})
@@ -893,7 +891,6 @@ func cmdRouteStatus(workDir string, args []string) int {
 		Policy:   *policy,
 		Model:    *model,
 		Provider: *provider,
-		Harness:  *harness,
 		MinPower: *minPower,
 		MaxPower: *maxPower,
 		PowerPolicy: routeStatusPowerPolicy{

@@ -39,20 +39,21 @@ type termbenchSubset struct {
 // termbenchTaskRunSummary is one row in bench/results/termbench/<run>/results.json.
 // Fields chosen to be reporter-friendly (jq, simple table renderers).
 type termbenchTaskRunSummary struct {
-	TaskID       string  `json:"task_id"`
-	Category     string  `json:"category,omitempty"`
-	Difficulty   string  `json:"difficulty,omitempty"`
-	Harness      string  `json:"harness"`
-	Model        string  `json:"model"`
-	ExitCode     int     `json:"exit_code"`
-	DurationMS   int64   `json:"duration_ms"`
-	InputTokens  int     `json:"input_tokens"`
-	OutputTokens int     `json:"output_tokens"`
-	CostUSD      float64 `json:"cost_usd"`
-	Reward       *int    `json:"reward,omitempty"` // nil = not graded yet
-	Status       string  `json:"status"`           // ran|skipped|error|graded
-	Error        string  `json:"error,omitempty"`
-	Trajectory   string  `json:"trajectory_path,omitempty"`
+	TaskID       string   `json:"task_id"`
+	Category     string   `json:"category,omitempty"`
+	Difficulty   string   `json:"difficulty,omitempty"`
+	Harness      string   `json:"harness"`
+	Model        string   `json:"model"`
+	ExitCode     int      `json:"exit_code"`
+	DurationMS   int64    `json:"duration_ms"`
+	InputTokens  int      `json:"input_tokens"`
+	OutputTokens int      `json:"output_tokens"`
+	CostUSD      *float64 `json:"cost_usd,omitempty"`
+	CostSource   string   `json:"cost_source"`
+	Reward       *int     `json:"reward,omitempty"` // nil = not graded yet
+	Status       string   `json:"status"`           // ran|skipped|error|graded
+	Error        string   `json:"error,omitempty"`
+	Trajectory   string   `json:"trajectory_path,omitempty"`
 }
 
 type termbenchRunReport struct {
@@ -199,6 +200,10 @@ func runExternalTermbench(opts externalRunOptions) int {
 			WorkDir:     workDir,
 			Permissions: opts.permissions,
 		})
+		temperature := float32(0)
+		seed := int64(i + 1)
+		plan.Request.Temperature = &temperature
+		plan.Request.Seed = &seed
 		ctx, cancel := context.WithTimeout(context.Background(), plan.Timeout)
 		start := time.Now()
 		ch, err := svc.Execute(ctx, plan.Request)
@@ -233,7 +238,8 @@ func runExternalTermbench(opts externalRunOptions) int {
 		summary.DurationMS = traj.DurationMS
 		summary.InputTokens = traj.FinalMetrics.InputTokens
 		summary.OutputTokens = traj.FinalMetrics.OutputTokens
-		summary.CostUSD = traj.FinalMetrics.Cost
+		summary.CostUSD = traj.FinalCostUSD
+		summary.CostSource = string(traj.FinalCostSource)
 
 		// If the upstream verifier already produced a reward (e.g. a
 		// previous Harbor pass dropped it into the same dir), surface

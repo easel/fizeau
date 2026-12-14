@@ -23,12 +23,8 @@ func run(args []string) int {
 	switch args[0] {
 	case "discover":
 		return cmdDiscover(args[1:])
-	case "run":
-		fmt.Fprintf(os.Stderr, "use ./benchmark — see scripts/benchmark/README.md\n")
-		return 2
-	case "sweep":
-		fmt.Fprintf(os.Stderr, "use ./benchmark — see scripts/benchmark/README.md\n")
-		return 2
+	case "run", "sweep":
+		return cmdRun(args[1:])
 	case "report":
 		return cmdReport(args[1:])
 	case "profiles":
@@ -67,7 +63,8 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, `Usage: %s <command> [flags]
 
 Commands:
-  discover   List discovered (harness, provider, model) candidates
+  discover   List native provider and model candidates
+  run, sweep Run a corpus against a native provider
   report     Render a results file as table, json, or markdown
   profiles   Manage v7 benchmark profiles (subcommand: list)
   fhi        Generate benchmark-specific deltas or cross-benchmark FHI claims
@@ -79,7 +76,7 @@ Commands:
   bench-sets List bench-sets under scripts/benchmark/bench-sets/
 
 Deprecated (use ./benchmark in scripts/benchmark/):
-  matrix, run, plan, sweep
+  matrix, plan
 
 Run '%s <command> -h' for command-specific flags.
 `, benchCommandName(), benchCommandName())

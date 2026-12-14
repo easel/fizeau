@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // Error describes the most recent normalized status error for a harness,
@@ -107,7 +107,7 @@ func ErrorType(status string) string {
 
 // QuotaStatus converts freshness plus window evidence into the public quota
 // status string used by harness quota projections.
-func QuotaStatus(fresh bool, windows []harnesses.QuotaWindow) string {
+func QuotaStatus(fresh bool, windows []execmodel.QuotaWindow) string {
 	if len(windows) == 0 {
 		return "unknown"
 	}
@@ -124,7 +124,7 @@ func QuotaStatus(fresh bool, windows []harnesses.QuotaWindow) string {
 
 // AccountFromInfo converts harness account info into the normalized service
 // account projection.
-func AccountFromInfo(info *harnesses.AccountInfo, source string, capturedAt time.Time, fresh bool) *Account {
+func AccountFromInfo(info *execmodel.AccountInfo, source string, capturedAt time.Time, fresh bool) *Account {
 	if info == nil {
 		return nil
 	}

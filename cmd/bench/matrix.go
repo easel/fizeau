@@ -77,6 +77,8 @@ type matrixRunReport struct {
 	InputTokens        *int             `json:"input_tokens"`
 	OutputTokens       *int             `json:"output_tokens"`
 	CachedInputTokens  *int             `json:"cached_input_tokens"`
+	CacheReadTokens    *int             `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens   *int             `json:"cache_write_tokens,omitempty"`
 	RetriedInputTokens *int             `json:"retried_input_tokens"`
 	WallSeconds        *float64         `json:"wall_seconds"`
 	// TerminatedMidWork is true when the trial's last llm.response had
@@ -1803,6 +1805,8 @@ func applyTelemetry(report *matrixRunReport, telemetry map[string]any) {
 	report.InputTokens = intPointerField(telemetry, "input_tokens")
 	report.OutputTokens = intPointerField(telemetry, "output_tokens")
 	report.CachedInputTokens = intPointerField(telemetry, "cached_input_tokens")
+	report.CacheReadTokens = intPointerField(telemetry, "cache_read_tokens")
+	report.CacheWriteTokens = intPointerField(telemetry, "cache_write_tokens")
 	report.RetriedInputTokens = intPointerField(telemetry, "retried_input_tokens")
 	report.WallSeconds = floatPointerField(telemetry, "wall_seconds")
 	report.TerminatedMidWork = boolPointerField(telemetry, "terminated_mid_work")
@@ -1955,9 +1959,14 @@ func matrixCostUSD(p *profile.Profile, report matrixRunReport) float64 {
 	input := intValue(report.InputTokens)
 	output := intValue(report.OutputTokens)
 	cached := intValue(report.CachedInputTokens)
+	if report.CacheReadTokens != nil {
+		cached = *report.CacheReadTokens
+	}
+	written := intValue(report.CacheWriteTokens)
 	return (float64(input)*p.Pricing.InputUSDPerMTok +
 		float64(output)*p.Pricing.OutputUSDPerMTok +
-		float64(cached)*p.Pricing.CachedInputUSDPerMTok) / 1_000_000
+		float64(cached)*p.Pricing.CacheReadRate() +
+		float64(written)*p.Pricing.CacheWriteUSDPerMTok) / 1_000_000
 }
 
 func summarizeMatrixCells(runs []matrixRunReport) []matrixCell {

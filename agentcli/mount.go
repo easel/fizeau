@@ -240,7 +240,6 @@ func nativeRouteStatusCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().String("policy", "", "Routing policy (named power shortcut; use --min-power / --max-power for exact bounds)")
-	cmd.Flags().String("harness", "", "Pin a specific harness")
 	cmd.Flags().Bool("overrides", false, "Print override_class_breakdown over a time window")
 	cmd.Flags().String("since", "", "Time window for --overrides mode")
 	cmd.Flags().String("axis", "", "With --overrides, filter rows to this axis")
@@ -556,7 +555,7 @@ func routeStatusArgs(cmd *cobra.Command, args []string) []string {
 	out := changedRootBoolFlagArgs(cmd, "json")
 	out = append(out, changedRootFlagArgs(cmd, "model", "provider", "min-power", "max-power")...)
 	out = append(out, changedBoolFlagArgs(cmd, "overrides")...)
-	out = append(out, changedFlagArgs(cmd, "policy", "harness", "since", "axis")...)
+	out = append(out, changedFlagArgs(cmd, "policy", "since", "axis")...)
 	return append(out, args...)
 }
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/easel/fizeau"
+	"github.com/easel/fizeau/internal/benchmark/evidence"
 )
 
 // RunResult is the minimal result shape the comparison engine needs from a
@@ -43,6 +44,7 @@ type RunFunc func(harness, model, prompt string) RunResult
 
 // CompareOptions configures a comparison dispatch.
 type CompareOptions struct {
+	Serial      bool
 	Harnesses   []string       // harnesses to compare
 	ArmModels   map[int]string // per-arm model overrides keyed by arm index
 	ArmLabels   map[int]string // per-arm display labels
@@ -110,6 +112,7 @@ type BenchmarkArm struct {
 
 // BenchmarkSuite defines a repeatable set of comparison runs.
 type BenchmarkSuite struct {
+	Serial      bool              `json:"serial,omitempty"`
 	Name        string            `json:"name"`
 	Description string            `json:"description,omitempty"`
 	Version     string            `json:"version"`
@@ -122,12 +125,14 @@ type BenchmarkSuite struct {
 
 // BenchmarkResult is the output of running a full benchmark suite.
 type BenchmarkResult struct {
-	Suite       string             `json:"suite"`
-	Version     string             `json:"version"`
-	Timestamp   time.Time          `json:"timestamp"`
-	Arms        []BenchmarkArm     `json:"arms"`
-	Comparisons []ComparisonRecord `json:"comparisons"`
-	Summary     BenchmarkSummary   `json:"summary"`
+	BaseSeed          *int64                           `json:"base_seed,omitempty"`
+	RuntimeProperties map[string]evidence.RuntimeProps `json:"runtime_properties,omitempty"`
+	Suite             string                           `json:"suite"`
+	Version           string                           `json:"version"`
+	Timestamp         time.Time                        `json:"timestamp"`
+	Arms              []BenchmarkArm                   `json:"arms"`
+	Comparisons       []ComparisonRecord               `json:"comparisons"`
+	Summary           BenchmarkSummary                 `json:"summary"`
 }
 
 // BenchmarkArmSummary aggregates stats for one arm across all prompts.

@@ -64,6 +64,10 @@ func RunCompare(run RunFunc, opts CompareOptions) (*ComparisonRecord, error) {
 		if opts.Sandbox && worktrees[i] == "" && record.Arms[i].Error != "" {
 			continue
 		}
+		if opts.Serial {
+			record.Arms[i] = runCompareArm(run, opts, i, harness, baseDir, id, opts.Prompt, worktrees[i])
+			continue
+		}
 		wg.Add(1)
 		go func(idx int, harnessName string) {
 			defer wg.Done()
