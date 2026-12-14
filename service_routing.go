@@ -173,6 +173,17 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 		if result.Model != "" && !strings.EqualFold(result.Model, beforeAlias) {
 			result.ModelProvenance = modelcatalog.ModelProvenanceAlias
 		}
+		if result.Model != "" {
+			if _, fastErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+				CandidateModel:      result.Model,
+				CandidateProvenance: result.ModelProvenance,
+				RequestedModel:      req.Model,
+				RequestedProvenance: req.ModelProvenance,
+				Catalog:             cat,
+			}); fastErr != nil {
+				return result, fastErr
+			}
+		}
 		result.Power = catalogPowerForModel(cat, result.Model)
 	}
 	s.cacheRouteDecision(req.Model, result)

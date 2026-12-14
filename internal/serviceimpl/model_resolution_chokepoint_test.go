@@ -368,6 +368,23 @@ func TestPrepareRegisteredContinuationChokePointFastGuard(t *testing.T) {
 		t.Fatalf("rejected = %+v, want (grok-4.5-fast, routed)", rejected)
 	}
 
+	// Explicit provenance without a matching requested identity must also fail.
+	_, missingReqErr := PrepareRegisteredContinuation(context.Background(), ContinuationDispatchRequest{
+		ParentSessionID: "parent-session",
+		Route:           binding,
+		Request: harnesses.ExecuteRequest{
+			Prompt:          "continue",
+			SessionID:       "child-session",
+			Model:           "grok-4.5-fast",
+			ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+		},
+		Child:   child,
+		Catalog: cat,
+	})
+	if !errors.As(missingReqErr, &rejected) {
+		t.Fatalf("missing requested identity err = %v, want *modelcatalog.FastModelRejectedError", missingReqErr)
+	}
+
 	var logBuf bytes.Buffer
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn})))
@@ -382,8 +399,10 @@ func TestPrepareRegisteredContinuationChokePointFastGuard(t *testing.T) {
 			Model:           "grok-4.5-fast",
 			ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
 		},
-		Child:   child,
-		Catalog: cat,
+		RequestedModel:           "grok-4.5-fast",
+		RequestedModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+		Child:                    child,
+		Catalog:                  cat,
 	})
 	if err != nil {
 		t.Fatalf("explicit fast pin PrepareRegisteredContinuation failed: %v", err)
@@ -394,4 +413,94 @@ func TestPrepareRegisteredContinuationChokePointFastGuard(t *testing.T) {
 	if !strings.Contains(logBuf.String(), "allowing fast variant model via explicit exact user pin") {
 		t.Fatalf("expected warning log for explicit fast pin, got %q", logBuf.String())
 	}
+}
+
+func TestNativeRouteProviderChatRechecksCandidateThroughResolveConcreteModel(t *testing.T) {
+	cat := loadBundledCatalogForTest(t)
+
+	t.Run("candidate switching model to fast variant is refused before provider Chat", func(t *testing.T) {
+		provider := &chokepointFakeProvider{}
+		var gotFinal harnesses.FinalData
+		RunNative(context.Background(), NativeRequest{
+			Prompt:          "hello",
+			Harness:         "fiz",
+			Provider:        "xai",
+			Model:           "grok-4.5",
+			ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+			Catalog:         cat,
+			WorkDir:         t.TempDir(),
+			Decision: NativeDecision{
+				Harness:         "fiz",
+				Provider:        "xai",
+				Model:           "grok-4.5",
+				ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+				Candidates: []NativeRouteCandidate{{
+					Provider: "xai",
+					Model:    "grok-4.5-fast",
+					Eligible: true,
+				}},
+			},
+		}, NativeCallbacks{
+			ResolveProvider: func(NativeProviderRequest) NativeProviderResolution {
+				return NativeProviderResolution{Provider: provider, Name: "xai", Model: "grok-4.5"}
+			},
+			Finalize: func(final harnesses.FinalData, _ TerminalOrigin) {
+				gotFinal = final
+			},
+		})
+
+		if provider.calls != 0 {
+			t.Fatalf("provider.Chat called %d times, want 0", provider.calls)
+		}
+		if gotFinal.Status != "failed" ||
+			!strings.Contains(gotFinal.Error, "refusing fast variant model") ||
+			!strings.Contains(gotFinal.Error, "grok-4.5-fast") {
+			t.Fatalf("final = %+v, want FastModelRejectedError when candidate switches to fast variant", gotFinal)
+		}
+	})
+
+	t.Run("candidate with empty model falling back to fast provider default is refused before Chat", func(t *testing.T) {
+		provider := &chokepointFakeProvider{}
+		var gotFinal harnesses.FinalData
+		RunNative(context.Background(), NativeRequest{
+			Prompt:          "hello",
+			Harness:         "fiz",
+			Provider:        "xai",
+			Model:           "grok-4.5",
+			ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+			Catalog:         cat,
+			WorkDir:         t.TempDir(),
+			Decision: NativeDecision{
+				Harness:         "fiz",
+				Provider:        "xai",
+				Model:           "grok-4.5",
+				ModelProvenance: modelcatalog.ModelProvenanceExplicitUserPin,
+				Candidates: []NativeRouteCandidate{{
+					Provider: "xai",
+					Model:    "",
+					Eligible: true,
+				}},
+			},
+		}, NativeCallbacks{
+			ResolveProvider: func(req NativeProviderRequest) NativeProviderResolution {
+				model := "grok-4.5"
+				if req.Model == "" {
+					model = "grok-4.5-fast"
+				}
+				return NativeProviderResolution{Provider: provider, Name: "xai", Model: model}
+			},
+			Finalize: func(final harnesses.FinalData, _ TerminalOrigin) {
+				gotFinal = final
+			},
+		})
+
+		if provider.calls != 0 {
+			t.Fatalf("provider.Chat called %d times, want 0", provider.calls)
+		}
+		if gotFinal.Status != "failed" ||
+			!strings.Contains(gotFinal.Error, "refusing fast variant model") ||
+			!strings.Contains(gotFinal.Error, "grok-4.5-fast") {
+			t.Fatalf("final = %+v, want FastModelRejectedError when candidate falls back to fast default", gotFinal)
+		}
+	})
 }

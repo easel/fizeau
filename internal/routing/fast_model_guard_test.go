@@ -208,3 +208,52 @@ func TestFastModel_ExplicitExactPinAllowedWithWarning(t *testing.T) {
 		t.Fatalf("expected WARN log for explicit fast pin, got %q", logged)
 	}
 }
+
+func TestFastModel_NonExplicitProvenanceRejectedByResolve(t *testing.T) {
+	in := Inputs{
+		Harnesses: []HarnessEntry{{
+			Name:                "grok",
+			Surface:             "grok",
+			CostClass:           "medium",
+			IsSubscription:      true,
+			AutoRoutingEligible: true,
+			Available:           true,
+			ExactPinSupport:     true,
+			QuotaOK:             true,
+			SubscriptionOK:      true,
+			SupportsTools:       true,
+			DefaultModel:        "grok-4.5",
+			SupportedModels:     []string{"grok-4.5", "grok-4.5-fast"},
+		}},
+		ModelEligibility: func(model string) (ModelEligibility, bool) {
+			if model == "grok-4.5-fast" {
+				return ModelEligibility{Power: 0, ExactPinOnly: true, AutoRoutable: false}, true
+			}
+			return ModelEligibility{Power: 9, AutoRoutable: true}, true
+		},
+	}
+
+	for _, prov := range []modelcatalog.ModelProvenance{
+		modelcatalog.ModelProvenanceFuzzy,
+		modelcatalog.ModelProvenanceConfigDefault,
+		modelcatalog.ModelProvenanceRouted,
+		modelcatalog.ModelProvenanceAlias,
+	} {
+		dec, err := Resolve(Request{
+			Model:           "grok-4.5-fast",
+			ModelProvenance: prov,
+		}, in)
+		if err == nil {
+			t.Fatalf("Resolve(grok-4.5-fast, provenance=%q) unexpectedly selected %+v", prov, dec)
+		}
+		foundFastExactPinRejection := false
+		for _, c := range dec.Candidates {
+			if c.Model == "grok-4.5-fast" && !c.Eligible && c.FilterReason == FilterReasonExactPinOnly {
+				foundFastExactPinRejection = true
+			}
+		}
+		if !foundFastExactPinRejection {
+			t.Fatalf("provenance=%q expected grok-4.5-fast rejected with FilterReasonExactPinOnly, candidates=%+v", prov, dec.Candidates)
+		}
+	}
+}

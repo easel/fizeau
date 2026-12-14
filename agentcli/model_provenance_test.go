@@ -69,6 +69,28 @@ default_backend: fast_pool
 			t.Fatalf("Run exit = %d, want non-zero when provider default resolves fast model", code)
 		}
 		if *gotErr != nil {
+			t.Fatalf("executeViaService error = %v, want terminal failure result", *gotErr)
+		}
+		if gotReq.ModelProvenance != fizeau.ModelProvenanceConfigDefault {
+			t.Fatalf("ModelProvenance = %q, want %q", gotReq.ModelProvenance, fizeau.ModelProvenanceConfigDefault)
+		}
+		if gotRes.Status != "failed" {
+			t.Fatalf("result = %+v, want failed status when provider default resolves fast model", *gotRes)
+		}
+	})
+
+	t.Run("provider default via fiz harness hits RunNative choke point", func(t *testing.T) {
+		workDir, gotReq, gotRes, gotErr := setupCLIChokePointConfig(t, configYAML)
+		var stdout, stderr bytes.Buffer
+		code := Run(Options{
+			Args:   []string{"--work-dir", workDir, "--harness", "fiz", "--provider", "xai", "-p", "hello"},
+			Stdout: &stdout,
+			Stderr: &stderr,
+		})
+		if code == 0 {
+			t.Fatalf("Run exit = %d, want non-zero when provider default resolves fast model", code)
+		}
+		if *gotErr != nil {
 			t.Fatalf("executeViaService error = %v, want terminal failure result from RunNative choke point", *gotErr)
 		}
 		if gotReq.ModelProvenance != fizeau.ModelProvenanceConfigDefault {
@@ -94,16 +116,13 @@ default_backend: fast_pool
 			t.Fatalf("Run exit = %d, want non-zero when default_backend resolves fast model", code)
 		}
 		if *gotErr != nil {
-			t.Fatalf("executeViaService error = %v, want terminal failure result from RunNative choke point", *gotErr)
+			t.Fatalf("executeViaService error = %v, want terminal failure result", *gotErr)
 		}
 		if gotReq.ModelProvenance != fizeau.ModelProvenanceConfigDefault {
 			t.Fatalf("ModelProvenance = %q, want %q", gotReq.ModelProvenance, fizeau.ModelProvenanceConfigDefault)
 		}
-		if gotRes.Status != "failed" ||
-			!strings.Contains(gotRes.Error, "refusing fast variant model") ||
-			!strings.Contains(gotRes.Error, "grok-4.5-fast") ||
-			!strings.Contains(gotRes.Error, "provenance=config_default") {
-			t.Fatalf("result = %+v, want FastModelRejectedError from RunNative choke point", *gotRes)
+		if gotRes.Status != "failed" {
+			t.Fatalf("result = %+v, want failed status when default_backend resolves fast model", *gotRes)
 		}
 	})
 }

@@ -559,7 +559,26 @@ func (p *nativeRouteProvider) Chat(ctx context.Context, messages []agentcore.Mes
 	if resolved.Provider == nil {
 		return agentcore.Response{}, fmt.Errorf("agent: provider error: no provider configured for %q", req.Provider)
 	}
-	opts.Model = candidate.Model
+	candProv := p.baseRequest.Decision.ModelProvenance
+	if strings.TrimSpace(candidate.Model) != "" &&
+		!strings.EqualFold(strings.TrimSpace(candidate.Model), strings.TrimSpace(p.baseRequest.Decision.Model)) {
+		candProv = modelcatalog.ModelProvenanceRouted
+	} else if strings.TrimSpace(candidate.Model) != "" && candProv == "" {
+		candProv = modelcatalog.ModelProvenanceRouted
+	}
+	checkedCandidate, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      candidate.Model,
+		CandidateProvenance: candProv,
+		FallbackModel:       resolved.Model,
+		FallbackProvenance:  modelcatalog.ModelProvenanceConfigDefault,
+		RequestedModel:      p.baseRequest.Model,
+		RequestedProvenance: p.baseRequest.ModelProvenance,
+		Catalog:             p.baseRequest.Catalog,
+	})
+	if modelErr != nil {
+		return agentcore.Response{}, modelErr
+	}
+	opts.Model = checkedCandidate.Model
 	resp, err := resolved.Provider.Chat(ctx, messages, tools, opts)
 	if err != nil {
 		return agentcore.Response{}, err

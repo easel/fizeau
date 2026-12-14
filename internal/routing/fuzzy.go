@@ -7,6 +7,8 @@ package routing
 
 import (
 	"strings"
+
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 // canonicalizeModelKey strips a single leading vendor namespace (e.g.
@@ -48,6 +50,13 @@ func isExplicitFastPin(reqModel, candidateModel string) bool {
 		return false
 	}
 	return canonicalizeModelKey(reqModel) == canonicalizeModelKey(candidateModel)
+}
+
+func isExplicitFastPinForRequest(req Request, candidateModel string) bool {
+	if req.ModelProvenance != "" && req.ModelProvenance != modelcatalog.ModelProvenanceExplicitUserPin {
+		return false
+	}
+	return isExplicitFastPin(req.Model, candidateModel)
 }
 
 // FuzzyMatch returns the best concrete model from pool for the given input,

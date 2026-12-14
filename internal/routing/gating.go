@@ -142,7 +142,7 @@ func CheckPowerEligibility(lookup func(string) (ModelEligibility, bool), model s
 	// bare harness pins, defaults, or missing catalog metadata. Only an
 	// explicit exact model pin may select a Fast variant.
 	if IsFastModel(model) {
-		if isExplicitFastPin(req.Model, model) {
+		if isExplicitFastPinForRequest(req, model) {
 			return "", FilterReasonEligible
 		}
 		return fmt.Sprintf("model %q is a fast variant and requires an explicit exact pin", model), FilterReasonExactPinOnly

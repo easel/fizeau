@@ -1551,7 +1551,7 @@ func buildHarnessCandidates(h HarnessEntry, req Request, in Inputs) []rankedCand
 					eligible = false
 					candidateReason = "model not in harness allow-list"
 					filterReason = FilterReasonScoredBelowTop
-				} else if IsFastModel(model) && !isExplicitFastPin(req.Model, model) {
+				} else if IsFastModel(model) && !isExplicitFastPinForRequest(req, model) {
 					eligible = false
 					candidateReason = fmt.Sprintf("model %q is a fast variant and requires an explicit exact pin", model)
 					filterReason = FilterReasonExactPinOnly

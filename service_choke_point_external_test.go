@@ -101,9 +101,23 @@ func TestExecuteChokePointBareFizAndLibraryCaller(t *testing.T) {
 		}
 	})
 
-	t.Run("library caller non-explicit fast model rejected at choke point", func(t *testing.T) {
+	t.Run("library caller non-explicit fast model rejected before execution", func(t *testing.T) {
 		res := executeAndDrainPublic(t, svc, fizeau.ServiceExecuteRequest{
 			Prompt:          "hello",
+			Provider:        "xai",
+			Model:           "grok-4.5-fast",
+			ModelProvenance: fizeau.ModelProvenanceConfigDefault,
+		})
+		if res.FinalStatus != "failed" ||
+			(res.Cause != "route_unavailable" && !strings.Contains(res.TerminalError, "refusing fast variant model")) {
+			t.Fatalf("result = %#v, want route_unavailable or FastModelRejectedError for library caller non-explicit fast model", res)
+		}
+	})
+
+	t.Run("library caller fiz harness with non-explicit fast model hits RunNative choke point", func(t *testing.T) {
+		res := executeAndDrainPublic(t, svc, fizeau.ServiceExecuteRequest{
+			Prompt:          "hello",
+			Harness:         "fiz",
 			Provider:        "xai",
 			Model:           "grok-4.5-fast",
 			ModelProvenance: fizeau.ModelProvenanceConfigDefault,
@@ -112,7 +126,7 @@ func TestExecuteChokePointBareFizAndLibraryCaller(t *testing.T) {
 			!strings.Contains(res.TerminalError, "refusing fast variant model") ||
 			!strings.Contains(res.TerminalError, "grok-4.5-fast") ||
 			!strings.Contains(res.TerminalError, "provenance=config_default") {
-			t.Fatalf("result = %#v, want FastModelRejectedError for library caller non-explicit fast model", res)
+			t.Fatalf("result = %#v, want FastModelRejectedError at RunNative choke point", res)
 		}
 	})
 
@@ -144,10 +158,42 @@ func TestExecuteChokePointFuzzyMatchFastRefused(t *testing.T) {
 		Model:    "grok-4.5-fas",
 	})
 	if res.FinalStatus != "failed" ||
-		!strings.Contains(res.TerminalError, "refusing fast variant model") ||
-		!strings.Contains(res.TerminalError, "grok-4.5-fast") ||
-		!strings.Contains(res.TerminalError, "provenance=fuzzy") {
-		t.Fatalf("result = %#v, want FastModelRejectedError for fuzzy match", res)
+		(res.Cause != "route_unavailable" && !strings.Contains(res.TerminalError, "refusing fast variant model")) {
+		t.Fatalf("result = %#v, want route_unavailable or FastModelRejectedError for fuzzy match", res)
+	}
+}
+
+func TestResolveRouteRejectsFastForFuzzyAndConfigRequests(t *testing.T) {
+	svc := newFastGuardTestService(t, "grok-4.5-fast")
+	ctx := context.Background()
+
+	dec, err := svc.ResolveRoute(ctx, fizeau.RouteRequest{
+		Provider: "xai",
+		Model:    "grok-4.5-fas",
+	})
+	if err == nil {
+		t.Fatalf("ResolveRoute(fuzzy) unexpectedly returned candidate %+v", dec)
+	}
+
+	dec, err = svc.ResolveRoute(ctx, fizeau.RouteRequest{
+		Provider:        "xai",
+		Model:           "grok-4.5-fast",
+		ModelProvenance: fizeau.ModelProvenanceConfigDefault,
+	})
+	if err == nil {
+		t.Fatalf("ResolveRoute(config_default) unexpectedly returned candidate %+v", dec)
+	}
+
+	dec, err = svc.ResolveRoute(ctx, fizeau.RouteRequest{
+		Provider:        "xai",
+		Model:           "grok-4.5-fast",
+		ModelProvenance: fizeau.ModelProvenanceExplicitUserPin,
+	})
+	if err != nil {
+		t.Fatalf("ResolveRoute(explicit_user_pin) unexpected error: %v", err)
+	}
+	if dec.Model != "grok-4.5-fast" || dec.ModelProvenance != fizeau.ModelProvenanceExplicitUserPin {
+		t.Fatalf("ResolveRoute(explicit_user_pin) = (%q, %q), want (grok-4.5-fast, explicit_user_pin)", dec.Model, dec.ModelProvenance)
 	}
 }
 
