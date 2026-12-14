@@ -104,4 +104,31 @@ func TestResolveConcreteModel_AllowsExplicitExactPinWithWarning(t *testing.T) {
 	assert.Equal(t, ModelProvenanceExplicitUserPin, res.Provenance)
 	assert.True(t, strings.Contains(buf.String(), "level=WARN") && strings.Contains(buf.String(), "grok-4.5-fast"),
 		"expected warning log, got %q", buf.String())
+
+	// Same vendor namespace matches; different vendor namespace is rejected.
+	res, err = ResolveConcreteModel(ConcreteModelRequest{
+		CandidateModel:      "x-ai/grok-4.5-fast",
+		CandidateProvenance: ModelProvenanceExplicitUserPin,
+		RequestedModel:      "x-ai/grok-4.5-fast",
+		RequestedProvenance: ModelProvenanceExplicitUserPin,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "x-ai/grok-4.5-fast", res.Model)
+
+	_, err = ResolveConcreteModel(ConcreteModelRequest{
+		CandidateModel:      "x-ai/grok-4.5-fast",
+		CandidateProvenance: ModelProvenanceExplicitUserPin,
+		RequestedModel:      "openrouter/grok-4.5-fast",
+		RequestedProvenance: ModelProvenanceExplicitUserPin,
+	})
+	var rejected *FastModelRejectedError
+	require.True(t, errors.As(err, &rejected), "differently qualified vendor namespaces must not match")
+
+	_, err = ResolveConcreteModel(ConcreteModelRequest{
+		CandidateModel:      "grok-4.5-fast",
+		CandidateProvenance: ModelProvenanceExplicitUserPin,
+		RequestedModel:      "x-ai/grok-4.5-fast",
+		RequestedProvenance: ModelProvenanceExplicitUserPin,
+	})
+	require.True(t, errors.As(err, &rejected), "qualified pin must not match unqualified candidate")
 }

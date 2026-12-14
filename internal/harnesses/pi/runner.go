@@ -13,10 +13,14 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 )
 
-const defaultEventBuffer = 64
+const (
+	defaultEventBuffer   = 64
+	fallbackDefaultModel = "gemini-2.5-flash"
+)
 
 // Runner is the subprocess-backed pi harness. It launches pi in
 // JSON print mode, parses each JSONL line into harness Events, and emits a
@@ -43,6 +47,9 @@ type Runner struct {
 
 	// EventBuffer overrides the per-Execute channel buffer size.
 	EventBuffer int
+
+	// DiscoveryCache overrides model/reasoning discovery evidence in tests.
+	DiscoveryCache *harnesses.ModelDiscoveryCache
 }
 
 // PortableRuntimeStructure describes this actual runner without probing PATH.
@@ -188,7 +195,7 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 	if promptMode == "" {
 		promptMode = "arg"
 	}
-	args, err := piPortableArguments(base, req, promptMode)
+	args, err := piPortableArgumentsWithDiscovery(r.DiscoveryCache, base, req, promptMode)
 	if err != nil {
 		return nil, -1, "", err, "failed"
 	}
@@ -322,16 +329,24 @@ var defaultBaseArgs = []string{
 }
 
 func piPortableArguments(base []string, req harnesses.ExecuteRequest, promptMode string) ([]string, error) {
+	return piPortableArgumentsWithDiscovery(nil, base, req, promptMode)
+}
+
+func piPortableArgumentsWithDiscovery(cache *harnesses.ModelDiscoveryCache, base []string, req harnesses.ExecuteRequest, promptMode string) ([]string, error) {
 	if err := validatePiPortableLaterArguments(base); err != nil {
 		return nil, err
+	}
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(cache, "pi", modelcatalog.SurfaceGemini, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, errors.New(modelResolution.Error)
 	}
 	args := append([]string(nil), piPortableFixedArguments...)
 	args = append(args, base...)
 	if req.Provider != "" {
 		args = append(args, "--provider", req.Provider)
 	}
-	if req.Model != "" {
-		args = append(args, "--model", req.Model)
+	if modelResolution.ResolvedModel != "" {
+		args = append(args, "--model", modelResolution.ResolvedModel)
 	}
 	if value := harnesses.AdapterReasoningValue(req); value != "" {
 		args = append(args, "--thinking", value)

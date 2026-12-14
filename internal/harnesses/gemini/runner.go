@@ -15,7 +15,10 @@ import (
 	"github.com/easel/fizeau/internal/processlifecycle"
 )
 
-const defaultEventBuffer = 64
+const (
+	defaultEventBuffer   = 64
+	fallbackDefaultModel = "gemini-2.5-flash"
+)
 
 // Runner is the subprocess-backed gemini harness. It launches gemini in
 // headless mode (-p/--prompt), buffers stream-json stdout, and emits
@@ -41,6 +44,9 @@ type Runner struct {
 
 	// EventBuffer overrides the per-Execute channel buffer size.
 	EventBuffer int
+
+	// DiscoveryCache overrides model discovery evidence in tests.
+	DiscoveryCache *harnesses.ModelDiscoveryCache
 }
 
 // PortableRuntimeStructure describes this actual runner without probing PATH.
@@ -216,7 +222,7 @@ func (r *Runner) runBuffered(ctx context.Context, binary string, req harnesses.E
 	if promptMode == "" {
 		promptMode = "arg"
 	}
-	args, err := geminiPortableArguments(base, req, promptMode)
+	args, err := geminiPortableArgumentsWithDiscovery(r.DiscoveryCache, base, req, promptMode)
 	if err != nil {
 		return nil, -1, "", err, "failed"
 	}

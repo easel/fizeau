@@ -185,10 +185,16 @@ func isExplicitExactUserPin(requestedModel string, requestedProv ModelProvenance
 	return sameExactModelKey(reqTrimmed, resolvedModel)
 }
 
-func sameExactModelKey(a, b string) bool {
-	ca := strings.ToLower(stripVendorPrefix(a))
-	cb := strings.ToLower(stripVendorPrefix(b))
-	return ca != "" && ca == cb
+func sameExactModelKey(requested, resolved string) bool {
+	reqKey := strings.ToLower(strings.TrimSpace(requested))
+	resKey := strings.ToLower(strings.TrimSpace(resolved))
+	if reqKey == "" || resKey == "" {
+		return false
+	}
+	if strings.Contains(reqKey, "/") {
+		return reqKey == resKey
+	}
+	return reqKey == strings.ToLower(stripVendorPrefix(resKey))
 }
 
 func stripVendorPrefix(s string) string {

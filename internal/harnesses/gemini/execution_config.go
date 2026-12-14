@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/safefs"
 )
 
@@ -74,16 +75,24 @@ func geminiPortableExecutionConstraints() harnesses.PortableRuntimeExecutionCons
 }
 
 func geminiPortableArguments(base []string, req harnesses.ExecuteRequest, promptMode string) ([]string, error) {
+	return geminiPortableArgumentsWithDiscovery(nil, base, req, promptMode)
+}
+
+func geminiPortableArgumentsWithDiscovery(cache *harnesses.ModelDiscoveryCache, base []string, req harnesses.ExecuteRequest, promptMode string) ([]string, error) {
 	if err := validateGeminiPortableLaterArguments(base); err != nil {
 		return nil, err
+	}
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(cache, "gemini", modelcatalog.SurfaceGemini, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, errors.New(modelResolution.Error)
 	}
 	args := append([]string(nil), geminiPortableFixedArguments...)
 	for _, pair := range geminiPortableFixedOptionValues {
 		args = append(args, pair.Option, pair.Value)
 	}
 	args = append(args, base...)
-	if req.Model != "" {
-		args = append(args, "-m", req.Model)
+	if modelResolution.ResolvedModel != "" {
+		args = append(args, "-m", modelResolution.ResolvedModel)
 	}
 	switch req.Permissions {
 	case "", "safe":

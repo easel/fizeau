@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/safefs"
 )
 
@@ -220,6 +221,14 @@ func validatePiPortableSettings(data []byte) error {
 	var settings piPortableSettings
 	if !decodePiPortableExactJSON(data, &settings) {
 		return piPortableConfigError("settings contain an unsupported field or value")
+	}
+	if settings.DefaultModel != nil && strings.TrimSpace(*settings.DefaultModel) != "" {
+		if _, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+			CandidateModel:      *settings.DefaultModel,
+			CandidateProvenance: modelcatalog.ModelProvenanceConfigDefault,
+		}); err != nil {
+			return fmt.Errorf("%w: %w", harnesses.ErrPortableRuntimeClosureIncomplete, err)
+		}
 	}
 	return nil
 }
