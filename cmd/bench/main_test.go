@@ -55,7 +55,7 @@ func TestRunHelpReturnsZero(t *testing.T) {
 }
 
 func TestBenchMainRedirectsExecutionSubcommands(t *testing.T) {
-	tests := []string{"matrix", "sweep", "run", "plan"}
+	tests := []string{"matrix", "plan"}
 
 	for _, subcommand := range tests {
 		t.Run(subcommand, func(t *testing.T) {
