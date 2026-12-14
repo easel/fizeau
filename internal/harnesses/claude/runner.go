@@ -460,7 +460,10 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 	if base == nil {
 		base = []string{"--print", "-p", "--verbose", "--output-format", "stream-json"}
 	}
-	args := r.buildArgs(base, req)
+	args, modelResolution, modelErr := r.buildArgsChecked(base, req)
+	if modelErr != nil {
+		return nil, -1, "", modelErr, "failed"
+	}
 
 	promptMode := r.PromptMode
 	if promptMode == "" {
@@ -510,7 +513,6 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 	if progressLog != nil {
 		defer progressLog.Close()
 	}
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "claude", modelcatalog.SurfaceClaudeCode, req.Model, fallbackDefaultModel)
 	reasoningResolution := harnesses.ResolveRunnerReasoningWithCache(r.DiscoveryCache, "claude", req.Reasoning)
 	if harnesses.ShouldEmitRunnerDefaultResolution(modelResolution) {
 		ev := harnesses.RunnerDefaultResolutionEvent(modelResolution, req.Metadata, seq)
@@ -626,7 +628,10 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 // text_delta event so callers still receive the model's text.
 func (r *Runner) runLegacy(ctx context.Context, binary string, req harnesses.ExecuteRequest, out chan<- harnesses.Event, seq *int64) (*streamAggregate, int, string, error, string) {
 	base := []string{"--print", "-p", "--output-format", "json"}
-	args := r.buildArgs(base, req)
+	args, _, modelErr := r.buildArgsChecked(base, req)
+	if modelErr != nil {
+		return nil, -1, "", modelErr, "failed"
+	}
 	promptMode := r.PromptMode
 	if promptMode == "" {
 		promptMode = "arg"
@@ -711,8 +716,19 @@ func (r *Runner) runLegacy(ctx context.Context, binary string, req harnesses.Exe
 }
 
 func (r *Runner) buildArgs(base []string, req harnesses.ExecuteRequest) []string {
+	args, _, err := r.buildArgsChecked(base, req)
+	if err != nil {
+		return append([]string{}, base...)
+	}
+	return args
+}
+
+func (r *Runner) buildArgsChecked(base []string, req harnesses.ExecuteRequest) ([]string, harnesses.RunnerModelResolution, error) {
 	args := append([]string{}, base...)
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "claude", modelcatalog.SurfaceClaudeCode, req.Model, fallbackDefaultModel)
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(r.DiscoveryCache, "claude", modelcatalog.SurfaceClaudeCode, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, modelResolution, errors.New(modelResolution.Error)
+	}
 	reasoningResolution := harnesses.ResolveRunnerReasoningWithCache(r.DiscoveryCache, "claude", req.Reasoning)
 	switch req.Permissions {
 	case "supervised":
@@ -726,7 +742,7 @@ func (r *Runner) buildArgs(base []string, req harnesses.ExecuteRequest) []string
 	if value := reasoningResolution.ResolvedReasoning; value != "" {
 		args = append(args, "--effort", value)
 	}
-	return args
+	return args, modelResolution, nil
 }
 
 // stringBuilderWriter adapts *strings.Builder to io.Writer.

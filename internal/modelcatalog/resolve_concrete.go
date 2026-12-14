@@ -156,7 +156,7 @@ func ResolveConcreteModel(req ConcreteModelRequest) (ConcreteModelResult, error)
 		return ConcreteModelResult{Model: model, Provenance: prov}, nil
 	}
 
-	if !isExplicitExactUserPin(req.RequestedModel, model, prov) {
+	if !isExplicitExactUserPin(req.RequestedModel, req.RequestedProvenance, model, prov) {
 		return ConcreteModelResult{}, &FastModelRejectedError{
 			Model:      model,
 			Provenance: prov,
@@ -171,15 +171,16 @@ func ResolveConcreteModel(req ConcreteModelRequest) (ConcreteModelResult, error)
 	return ConcreteModelResult{Model: model, Provenance: prov}, nil
 }
 
-func isExplicitExactUserPin(requestedModel, resolvedModel string, prov ModelProvenance) bool {
+func isExplicitExactUserPin(requestedModel string, requestedProv ModelProvenance, resolvedModel string, prov ModelProvenance) bool {
 	if prov != ModelProvenanceExplicitUserPin {
+		return false
+	}
+	if requestedProv != "" && requestedProv != ModelProvenanceExplicitUserPin {
 		return false
 	}
 	reqTrimmed := strings.TrimSpace(requestedModel)
 	if reqTrimmed == "" {
-		// Internal/caller checks where only CandidateModel and explicit_user_pin
-		// provenance were supplied (no mismatching RequestedModel).
-		return true
+		return false
 	}
 	return sameExactModelKey(reqTrimmed, resolvedModel)
 }

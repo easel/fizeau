@@ -118,10 +118,12 @@ func (s *service) Continue(ctx context.Context, req ServiceContinuationRequest) 
 		return coordinator.RunResolved(ctx, coordinatorRequest, ports), nil
 	case ContinuationRequireResume, ContinuationPreferResume:
 		prepared, prepareErr := serviceimpl.PrepareRegisteredContinuation(ctx, serviceimpl.ContinuationDispatchRequest{
-			ParentSessionID: parent.ParentSessionID,
-			Route:           parent.Route,
-			Request:         continuationHarnessRequest(coordinatorRequest),
-			Catalog:         serviceRoutingCatalog(),
+			ParentSessionID:          parent.ParentSessionID,
+			Route:                    parent.Route,
+			Request:                  continuationHarnessRequest(coordinatorRequest),
+			RequestedModel:           coordinatorRequest.RequestedModel,
+			RequestedModelProvenance: coordinatorRequest.RequestedModelProvenance,
+			Catalog:                  serviceRoutingCatalog(),
 		})
 		if prepareErr == nil {
 			lineage.Disposition = ContinuationResumed

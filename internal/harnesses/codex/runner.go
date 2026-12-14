@@ -208,7 +208,10 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 		base = []string{"exec", "--json"}
 	}
 	args := append([]string{}, base...)
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "codex", modelcatalog.SurfaceCodex, req.Model, fallbackDefaultModel)
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(r.DiscoveryCache, "codex", modelcatalog.SurfaceCodex, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, -1, "", errors.New(modelResolution.Error), "failed"
+	}
 	reasoningResolution := harnesses.ResolveRunnerReasoningWithCache(r.DiscoveryCache, "codex", req.Reasoning)
 
 	// Permission args: unrestricted adds --dangerously-bypass-approvals-and-sandbox

@@ -29,6 +29,15 @@ type nativeProviderFactory func(cfg NativeProviderConfig) NativeStreamingProvide
 // It returns a streamAggregate (so run() can build the final event uniformly
 // with the subprocess paths) plus exit metadata.
 func (r *Runner) runNative(ctx context.Context, req harnesses.ExecuteRequest, out chan<- harnesses.Event, seq *int64) (*streamAggregate, int, string, error, string) {
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(r.DiscoveryCache, "claude", modelcatalog.SurfaceClaudeCode, req.Model, req.ModelProvenance, fallbackDefaultModel)
+	if modelResolution.Error != "" {
+		return nil, -1, "", errors.New(modelResolution.Error), "failed"
+	}
+	model := modelResolution.ResolvedModel
+	if model == "" {
+		model = fallbackDefaultModel
+	}
+
 	provider := r.NativeProvider
 	if provider == nil {
 		factory := r.nativeFactory
@@ -38,17 +47,11 @@ func (r *Runner) runNative(ctx context.Context, req harnesses.ExecuteRequest, ou
 		provider = factory(NativeProviderConfig{
 			APIKey:  r.NativeAPIKey,
 			BaseURL: r.NativeBaseURL,
-			Model:   req.Model,
+			Model:   model,
 		})
 	}
 	if provider == nil {
 		return nil, -1, "", errors.New("claude native: no provider configured"), "failed"
-	}
-
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "claude", modelcatalog.SurfaceClaudeCode, req.Model, fallbackDefaultModel)
-	model := modelResolution.ResolvedModel
-	if model == "" {
-		model = fallbackDefaultModel
 	}
 
 	emit := func(t harnesses.EventType, data any) error {

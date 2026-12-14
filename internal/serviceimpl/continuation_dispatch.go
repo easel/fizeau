@@ -24,11 +24,13 @@ type ContinuationChild interface {
 // It deliberately has no policy or native-evidence fields: policy selection is
 // owned by the public service boundary, and evidence remains route-private.
 type ContinuationDispatchRequest struct {
-	ParentSessionID string
-	Route           harnesses.RouteRunnerBinding
-	Request         harnesses.ExecuteRequest
-	Child           ContinuationChild
-	Catalog         *modelcatalog.Catalog
+	ParentSessionID          string
+	Route                    harnesses.RouteRunnerBinding
+	Request                  harnesses.ExecuteRequest
+	RequestedModel           string
+	RequestedModelProvenance modelcatalog.ModelProvenance
+	Child                    ContinuationChild
+	Catalog                  *modelcatalog.Catalog
 }
 
 // PrepareRegisteredContinuation invokes the optional capability on precisely
@@ -42,6 +44,8 @@ func PrepareRegisteredContinuation(ctx context.Context, req ContinuationDispatch
 	resolvedConcrete, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
 		CandidateModel:      req.Request.Model,
 		CandidateProvenance: req.Request.ModelProvenance,
+		RequestedModel:      req.RequestedModel,
+		RequestedProvenance: req.RequestedModelProvenance,
 		Catalog:             req.Catalog,
 	})
 	if err != nil {

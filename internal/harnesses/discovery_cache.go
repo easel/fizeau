@@ -108,7 +108,7 @@ func ResolveRunnerModel(harnessName string, surface modelcatalog.Surface, reques
 }
 
 func ResolveRunnerModelWithCache(cache *ModelDiscoveryCache, harnessName string, surface modelcatalog.Surface, requestedModel, fallbackDefault string) RunnerModelResolution {
-	return ResolveRunnerModelWithProvenance(cache, harnessName, surface, requestedModel, "", fallbackDefault)
+	return ResolveRunnerModelWithProvenance(cache, harnessName, surface, requestedModel, modelcatalog.ModelProvenanceConfigDefault, fallbackDefault)
 }
 
 // ResolveRunnerModelWithProvenance resolves a runner-level model or discovery
@@ -131,7 +131,10 @@ func resolveRunnerModel(cache *ModelDiscoveryCache, harnessName string, surface 
 
 	requestedModel = strings.TrimSpace(requestedModel)
 	if requestedModel != "" {
-		prov := modelcatalog.NormalizeRequestedProvenance(requestedModel, provenance)
+		prov := provenance
+		if prov == "" {
+			prov = modelcatalog.ModelProvenanceConfigDefault
+		}
 		checked, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
 			CandidateModel:      requestedModel,
 			CandidateProvenance: prov,

@@ -59,7 +59,7 @@ models:
 	}
 }
 
-func TestResolveConcreteModel_RejectsMismatchedRequestedPinEvenIfExplicitProvenance(t *testing.T) {
+func TestResolveConcreteModel_RejectsMismatchedOrMissingRequestedPinEvenIfExplicitProvenance(t *testing.T) {
 	_, err := ResolveConcreteModel(ConcreteModelRequest{
 		CandidateModel:      "grok-4.5-fast",
 		CandidateProvenance: ModelProvenanceExplicitUserPin,
@@ -67,6 +67,23 @@ func TestResolveConcreteModel_RejectsMismatchedRequestedPinEvenIfExplicitProvena
 		RequestedProvenance: ModelProvenanceExplicitUserPin,
 	})
 	var rejected *FastModelRejectedError
+	require.True(t, errors.As(err, &rejected))
+
+	// A Fast candidate claiming explicit_user_pin without a requested identity
+	// must also be rejected rather than sneaking past exact-pin validation.
+	_, err = ResolveConcreteModel(ConcreteModelRequest{
+		CandidateModel:      "grok-4.5-fast",
+		CandidateProvenance: ModelProvenanceExplicitUserPin,
+	})
+	require.True(t, errors.As(err, &rejected))
+
+	// Non-explicit RequestedProvenance must also reject even if CandidateProvenance claims explicit.
+	_, err = ResolveConcreteModel(ConcreteModelRequest{
+		CandidateModel:      "grok-4.5-fast",
+		CandidateProvenance: ModelProvenanceExplicitUserPin,
+		RequestedModel:      "grok-4.5-fast",
+		RequestedProvenance: ModelProvenanceConfigDefault,
+	})
 	require.True(t, errors.As(err, &rejected))
 }
 

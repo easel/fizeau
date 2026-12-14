@@ -184,7 +184,10 @@ func (r *Runner) runStreaming(ctx context.Context, binary string, req harnesses.
 		base = []string{"run", "--format", "json"}
 	}
 	args := append([]string{}, base...)
-	modelResolution := harnesses.ResolveRunnerModelWithCache(r.DiscoveryCache, "opencode", modelcatalog.SurfaceEmbeddedOpenAI, req.Model, "opencode/gpt-5.4")
+	modelResolution := harnesses.ResolveRunnerModelWithProvenance(r.DiscoveryCache, "opencode", modelcatalog.SurfaceEmbeddedOpenAI, req.Model, req.ModelProvenance, "opencode/gpt-5.4")
+	if modelResolution.Error != "" {
+		return nil, -1, "", errors.New(modelResolution.Error), "failed"
+	}
 	reasoningResolution := harnesses.ResolveRunnerReasoningWithCache(r.DiscoveryCache, "opencode", req.Reasoning)
 
 	// opencode run auto-approves all tool permissions; no extra flags per level.
