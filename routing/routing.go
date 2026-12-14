@@ -30,6 +30,7 @@ type QuotaProbe = execmodel.QuotaProbe
 type AccountProbe = execmodel.AccountProbe
 type EndpointUtilization = endpoint.EndpointUtilization
 type DiscoverySource = endpoint.Discovery
+type DiscoverySnapshot = endpoint.ModelSnapshot
 type CandidateRejection = routing.CandidateRejection
 type CandidateRejectionReason = routing.CandidateRejectionReason
 type NoViableCandidateError = routing.NoViableCandidateError

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/easel/fizeau/internal/discoverycache"
+	"github.com/easel/fizeau/internal/endpoint"
 	"github.com/easel/fizeau/internal/modelregistry"
 	"github.com/easel/fizeau/internal/providermodel"
 )
@@ -13,6 +14,7 @@ type InventoryProvider = providermodel.ProviderConfig
 type InventoryEndpoint = providermodel.ProviderEndpoint
 type InventoryOptions = modelregistry.AssembleOptions
 type InventoryDiscovery = modelregistry.Discovery
+type DiscoverySnapshot = endpoint.ModelSnapshot
 type InventoryCache = discoverycache.Cache
 type InventorySource = discoverycache.Source
 type RefreshMode = modelregistry.RefreshMode

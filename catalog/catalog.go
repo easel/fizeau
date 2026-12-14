@@ -8,6 +8,13 @@ import (
 
 type Catalog = modelcatalog.Catalog
 type LoadOptions = modelcatalog.LoadOptions
+type Surface = modelcatalog.Surface
+type ResolveOptions = modelcatalog.ResolveOptions
+type ResolvedTarget = modelcatalog.ResolvedTarget
+type Policy = modelcatalog.Policy
+type Provider = modelcatalog.Provider
+type BillingModel = modelcatalog.BillingModel
+type Metadata = modelcatalog.Metadata
 type ModelEntry = modelcatalog.ModelEntry
 type ModelProvenance = modelcatalog.ModelProvenance
 type ConcreteModelRequest = modelcatalog.ConcreteModelRequest
@@ -18,6 +25,9 @@ type PricingTable = tokenpricing.PricingTable
 type ModelPricing = tokenpricing.ModelPricing
 
 const (
+	SurfaceAgentOpenAI             = modelcatalog.SurfaceAgentOpenAI
+	SurfaceAgentAnthropic          = modelcatalog.SurfaceAgentAnthropic
+	SurfaceEmbeddedOpenAI          = modelcatalog.SurfaceEmbeddedOpenAI
 	ModelProvenanceExplicitUserPin = modelcatalog.ModelProvenanceExplicitUserPin
 	ModelProvenanceConfigDefault   = modelcatalog.ModelProvenanceConfigDefault
 	ModelProvenanceRouted          = modelcatalog.ModelProvenanceRouted
