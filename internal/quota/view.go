@@ -4,8 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
+	"github.com/easel/fizeau/internal/execmodel"
 	"github.com/easel/fizeau/internal/routing"
 )
 
@@ -22,7 +21,7 @@ type SubscriptionView struct {
 	// state rather than fabricating "no viable provider". See FEAT-004 fail-open
 	// contract: report failure only with positive proof.
 	Exhausted   bool
-	Windows     []harnesses.QuotaWindow
+	Windows     []execmodel.QuotaWindow
 	PercentUsed int
 	Trend       string
 	Reason      string
@@ -30,9 +29,8 @@ type SubscriptionView struct {
 
 // SubscriptionForHarness resolves a harness quota snapshot and normalizes the
 // routing-oriented summary fields consumed by the root service facade.
-func SubscriptionForHarness(name string, now time.Time) (SubscriptionView, bool) {
-	qh, ok := builtin.New(name).(harnesses.QuotaHarness)
-	if !ok {
+func SubscriptionForHarness(name string, now time.Time, qh execmodel.QuotaProbe) (SubscriptionView, bool) {
+	if qh == nil {
 		return SubscriptionView{}, false
 	}
 	status, err := qh.QuotaStatus(context.Background(), now)
@@ -48,18 +46,18 @@ func SubscriptionForHarness(name string, now time.Time) (SubscriptionView, bool)
 // gemini, fresh evidence that every reported window is blocked) — unavailable,
 // unknown, incomplete, or stale snapshots leave Exhausted false so routing
 // stays eligible (demoted via QuotaOK), never fabricated-rejected.
-// Extracted as a pure function (no builtin.New / no I/O) so the fail-open
+// Extracted as a pure function so the fail-open
 // behavior is deterministically unit-testable from constructed QuotaStatus.
-func viewFromStatus(name string, status harnesses.QuotaStatus) SubscriptionView {
-	present := status.State != harnesses.QuotaUnavailable
-	exhausted := status.Fresh && status.State == harnesses.QuotaBlocked
+func viewFromStatus(name string, status execmodel.QuotaStatus) SubscriptionView {
+	present := status.State != execmodel.QuotaUnavailable
+	exhausted := status.Fresh && status.State == execmodel.QuotaBlocked
 	if name == "gemini" {
 		// Gemini's top-level state also represents incomplete or otherwise
 		// unusable window evidence. Only its per-window proof can exhaust it.
 		exhausted = geminiAllWindowsBlocked(status.Fresh, status.Windows)
 	}
 	view := SubscriptionView{
-		OK:      status.RoutingPreference == harnesses.RoutingPreferenceAvailable,
+		OK:      status.RoutingPreference == execmodel.RoutingPreferenceAvailable,
 		Present: present,
 		Fresh:   status.Fresh,
 		// Proven exhaustion only. Unavailable/unknown/stale are NOT exhausted,
@@ -71,7 +69,7 @@ func viewFromStatus(name string, status harnesses.QuotaStatus) SubscriptionView 
 	if !present {
 		return view
 	}
-	view.Windows = append([]harnesses.QuotaWindow(nil), status.Windows...)
+	view.Windows = append([]execmodel.QuotaWindow(nil), status.Windows...)
 	view.PercentUsed = int(MaxQuotaWindowUsedPercent(status.Windows))
 	if name == "gemini" && view.Exhausted {
 		view.Trend = routing.QuotaTrendExhausting
@@ -81,7 +79,7 @@ func viewFromStatus(name string, status harnesses.QuotaStatus) SubscriptionView 
 	return view
 }
 
-func geminiAllWindowsBlocked(fresh bool, windows []harnesses.QuotaWindow) bool {
+func geminiAllWindowsBlocked(fresh bool, windows []execmodel.QuotaWindow) bool {
 	if !fresh || len(windows) == 0 {
 		return false
 	}
@@ -95,7 +93,7 @@ func geminiAllWindowsBlocked(fresh bool, windows []harnesses.QuotaWindow) bool {
 
 // MaxQuotaWindowUsedPercent returns the most-constrained usage percentage
 // across all known quota windows.
-func MaxQuotaWindowUsedPercent(windows []harnesses.QuotaWindow) float64 {
+func MaxQuotaWindowUsedPercent(windows []execmodel.QuotaWindow) float64 {
 	maxUsed := 0.0
 	for _, window := range windows {
 		if window.UsedPercent > maxUsed {

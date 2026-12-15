@@ -19,6 +19,7 @@ type View struct {
 	Power           int
 	ExactPinOnly    bool
 	AutoRoutable    bool
+	Fast            bool
 	ExclusionReason string
 }
 
@@ -34,7 +35,10 @@ func Resolve(modelID string, includeByDefault bool, status string, cat *modelcat
 			if eligibility, ok := cat.ModelEligibility(modelID); ok {
 				out.ExactPinOnly = eligibility.ExactPinOnly
 				catalogAuto = eligibility.AutoRoutable
+				out.Fast = eligibility.Fast
 			}
+		} else if eligibility, ok := cat.ModelEligibility(modelID); ok {
+			out.Fast = eligibility.Fast
 		}
 	}
 

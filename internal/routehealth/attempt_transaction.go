@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // AttemptTransaction supplies the state and callbacks for one route-attempt
@@ -37,7 +37,7 @@ func RecordAttempt(tx AttemptTransaction, attempt Attempt) error {
 // effects in a fixed transaction order: memory, persistence, then eligible
 // dispatch feedback. A persistence failure is captured and returned without
 // suppressing dispatch feedback.
-func ObserveFinalAttempt(tx AttemptTransaction, final harnesses.FinalData, mode FinalEvidenceMode) error {
+func ObserveFinalAttempt(tx AttemptTransaction, final execmodel.FinalData, mode FinalEvidenceMode) error {
 	attempt, ok := AttemptFromFinal(final, mode)
 	if !ok {
 		return nil

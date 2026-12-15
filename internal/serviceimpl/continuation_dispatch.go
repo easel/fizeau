@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 // ContinuationChild is the service-owned child-session seam used between
@@ -23,10 +24,13 @@ type ContinuationChild interface {
 // It deliberately has no policy or native-evidence fields: policy selection is
 // owned by the public service boundary, and evidence remains route-private.
 type ContinuationDispatchRequest struct {
-	ParentSessionID string
-	Route           harnesses.RouteRunnerBinding
-	Request         harnesses.ExecuteRequest
-	Child           ContinuationChild
+	ParentSessionID          string
+	Route                    harnesses.RouteRunnerBinding
+	Request                  harnesses.ExecuteRequest
+	RequestedModel           string
+	RequestedModelProvenance modelcatalog.ModelProvenance
+	Child                    ContinuationChild
+	Catalog                  *modelcatalog.Catalog
 }
 
 // PrepareRegisteredContinuation invokes the optional capability on precisely
@@ -37,6 +41,18 @@ func PrepareRegisteredContinuation(ctx context.Context, req ContinuationDispatch
 	if req.ParentSessionID == "" || req.Request.SessionID == "" || !req.Route.Valid() {
 		return nil, harnesses.ErrContinuationRequestInvalid
 	}
+	resolvedConcrete, err := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      req.Request.Model,
+		CandidateProvenance: req.Request.ModelProvenance,
+		RequestedModel:      req.RequestedModel,
+		RequestedProvenance: req.RequestedModelProvenance,
+		Catalog:             req.Catalog,
+	})
+	if err != nil {
+		return nil, err
+	}
+	req.Request.Model = resolvedConcrete.Model
+	req.Request.ModelProvenance = resolvedConcrete.Provenance
 	runner := req.Route.Runner()
 	continuation, ok := runner.(harnesses.ContinuationHarness)
 	if !ok {

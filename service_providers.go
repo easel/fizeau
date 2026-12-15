@@ -13,8 +13,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses/anthropic"
-	"github.com/easel/fizeau/internal/routehealth"
 	"github.com/easel/fizeau/internal/serviceimpl"
 )
 
@@ -130,35 +128,6 @@ func (s *service) HealthCheck(ctx context.Context, health HealthTarget) error {
 			if !st.Available {
 				return fmt.Errorf("service: harness %q unavailable: %s", health.Name, st.Error)
 			}
-			// For subscription harnesses, refresh the quota cache when stale.
-			if health.Name == "claude" {
-				s.healthCheckRefreshClaudeQuota(ctx)
-				// Offline auth probe: when credentials look usable after a
-				// prior credential_invalid demotion, record harness success so
-				// soft cooldowns clear without requiring a worker restart
-				// (fizeau-0c5ae39c).
-				if usability := anthropic.ProbeClaudeAuthUsability(); usability.Class == "" {
-					_ = s.routeHealthStore().RecordAttempt(routehealth.Attempt{
-						Harness:   "claude",
-						Status:    "success",
-						Timestamp: time.Now().UTC(),
-					})
-				}
-			}
-			if health.Name == "claude-tui" {
-				if usability := anthropic.ProbeClaudeAuthUsability(); usability.Class == "" {
-					_ = s.routeHealthStore().RecordAttempt(routehealth.Attempt{
-						Harness:   "claude-tui",
-						Status:    "success",
-						Timestamp: time.Now().UTC(),
-					})
-				}
-			}
-			if health.Name == "codex" {
-				if s.refreshScheduler != nil {
-					s.refreshScheduler.RefreshPrimaryQuotaForHealthCheck(ctx, "codex")
-				}
-			}
 			return nil
 		}
 		return fmt.Errorf("service: harness %q not registered", health.Name)
@@ -170,17 +139,4 @@ func (s *service) HealthCheck(ctx context.Context, health HealthTarget) error {
 
 func normalizeServiceProviderType(t string) string {
 	return serviceimpl.NormalizeProviderType(t)
-}
-
-// healthCheckRefreshClaudeQuota refreshes the Claude quota cache when
-// the scheduler classifies the cached snapshot as stale. It is
-// a best-effort operation: errors are silently discarded so that a
-// claude absence does not fail HealthCheck. Under CONTRACT-004 the
-// refresh delegates to QuotaHarness.RefreshQuota, which owns the PTY
-// probe and cache I/O.
-func (s *service) healthCheckRefreshClaudeQuota(ctx context.Context) {
-	if s == nil || s.refreshScheduler == nil {
-		return
-	}
-	s.refreshScheduler.RefreshPrimaryQuotaForHealthCheck(ctx, "claude")
 }

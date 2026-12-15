@@ -55,9 +55,19 @@ type Provider struct {
 // Pricing is the single source of truth for cost reconciliation. Units are
 // USD per million tokens.
 type Pricing struct {
-	InputUSDPerMTok       float64 `yaml:"input_usd_per_mtok"        json:"input_usd_per_mtok"`
-	OutputUSDPerMTok      float64 `yaml:"output_usd_per_mtok"       json:"output_usd_per_mtok"`
-	CachedInputUSDPerMTok float64 `yaml:"cached_input_usd_per_mtok" json:"cached_input_usd_per_mtok"`
+	CacheReadUSDPerMTok   *float64 `yaml:"cache_read_usd_per_mtok,omitempty" json:"cache_read_usd_per_mtok,omitempty"`
+	CacheWriteUSDPerMTok  float64  `yaml:"cache_write_usd_per_mtok,omitempty" json:"cache_write_usd_per_mtok,omitempty"`
+	InputUSDPerMTok       float64  `yaml:"input_usd_per_mtok"        json:"input_usd_per_mtok"`
+	OutputUSDPerMTok      float64  `yaml:"output_usd_per_mtok"       json:"output_usd_per_mtok"`
+	CachedInputUSDPerMTok float64  `yaml:"cached_input_usd_per_mtok" json:"cached_input_usd_per_mtok"`
+}
+
+// CacheReadRate resolves an explicit read rate or the historical cached-input rate.
+func (p Pricing) CacheReadRate() float64 {
+	if p.CacheReadUSDPerMTok != nil {
+		return *p.CacheReadUSDPerMTok
+	}
+	return p.CachedInputUSDPerMTok
 }
 
 // Limits captures provider-side ceilings. rate_limit_* are informational in
@@ -310,7 +320,7 @@ func (p *Profile) Validate() error {
 	if strings.TrimSpace(p.Provider.APIKeyEnv) == "" {
 		return fmt.Errorf("provider.api_key_env is required")
 	}
-	if p.Pricing.InputUSDPerMTok < 0 || p.Pricing.OutputUSDPerMTok < 0 || p.Pricing.CachedInputUSDPerMTok < 0 {
+	if p.Pricing.InputUSDPerMTok < 0 || p.Pricing.OutputUSDPerMTok < 0 || p.Pricing.CacheReadRate() < 0 || p.Pricing.CacheWriteUSDPerMTok < 0 {
 		return fmt.Errorf("pricing.* must be non-negative")
 	}
 	if p.Limits.MaxOutputTokens <= 0 {

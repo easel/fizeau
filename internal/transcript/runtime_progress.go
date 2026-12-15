@@ -8,7 +8,7 @@ import (
 	"time"
 
 	agentcore "github.com/easel/fizeau/internal/core"
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // ProgressPayload is the API-neutral progress record emitted by internal
@@ -36,6 +36,8 @@ type ProgressPayload struct {
 	TokPerSec             *float64 `json:"tok_per_sec,omitempty"`
 	InputTokens           *int     `json:"input_tokens,omitempty"`
 	OutputTokens          *int     `json:"output_tokens,omitempty"`
+	CacheReadTokens       *int     `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens      *int     `json:"cache_write_tokens,omitempty"`
 	TotalTokens           *int     `json:"total_tokens,omitempty"`
 	ContextMessages       int      `json:"context_messages,omitempty"`
 	ContextTokensEstimate int      `json:"context_tokens_estimate,omitempty"`
@@ -110,7 +112,7 @@ type SubprocessProgressState struct {
 
 type progressTracker struct {
 	kind                  string
-	toolCalls             map[string]harnesses.ToolCallData
+	toolCalls             map[string]execmodel.ToolCallData
 	toolCallIndexes       map[string]int
 	toolCallStarts        map[string]time.Time
 	turnIndex             int
@@ -153,7 +155,7 @@ func NewNativeProgressState() *NativeProgressState {
 func NewSubprocessProgressState(prompt, systemPrompt string) *SubprocessProgressState {
 	return &SubprocessProgressState{progressTracker: &progressTracker{
 		kind:                  "harness",
-		toolCalls:             make(map[string]harnesses.ToolCallData),
+		toolCalls:             make(map[string]execmodel.ToolCallData),
 		toolCallIndexes:       make(map[string]int),
 		toolCallStarts:        make(map[string]time.Time),
 		contextMessages:       1,
@@ -176,7 +178,7 @@ func (p *progressTracker) noteThinkingStart(turnIndex int) ProgressPayload {
 	}
 }
 
-func (p *progressTracker) noteThinkingComplete(turnIndex int, durationMS int64, usage *harnesses.FinalUsage) ProgressPayload {
+func (p *progressTracker) noteThinkingComplete(turnIndex int, durationMS int64, usage *execmodel.FinalUsage) ProgressPayload {
 	if turnIndex <= 0 {
 		turnIndex = p.turnIndex
 	}
@@ -202,16 +204,18 @@ func (p *progressTracker) noteThinkingComplete(turnIndex int, durationMS int64, 
 		TurnIndex:             turnIndex,
 		DurationMS:            durationMS,
 		TokPerSec:             TokenThroughput(outputTokens, durationMS),
-		InputTokens:           finalUsageTokenPtr(usage, func(u *harnesses.FinalUsage) *int { return u.InputTokens }),
-		OutputTokens:          finalUsageTokenPtr(usage, func(u *harnesses.FinalUsage) *int { return u.OutputTokens }),
-		TotalTokens:           finalUsageTokenPtr(usage, func(u *harnesses.FinalUsage) *int { return u.TotalTokens }),
+		InputTokens:           finalUsageTokenPtr(usage, func(u *execmodel.FinalUsage) *int { return u.InputTokens }),
+		OutputTokens:          finalUsageTokenPtr(usage, func(u *execmodel.FinalUsage) *int { return u.OutputTokens }),
+		CacheReadTokens:       finalUsageTokenPtr(usage, func(u *execmodel.FinalUsage) *int { return u.CacheReadTokens }),
+		CacheWriteTokens:      finalUsageTokenPtr(usage, func(u *execmodel.FinalUsage) *int { return u.CacheWriteTokens }),
+		TotalTokens:           finalUsageTokenPtr(usage, func(u *execmodel.FinalUsage) *int { return u.TotalTokens }),
 		ContextMessages:       p.contextMessages,
 		ContextTokensEstimate: p.contextTokensEstimate,
 		SessionSummary:        p.sessionSummary(),
 	}
 }
 
-func (p *progressTracker) noteResponseComplete(final harnesses.FinalData) *ProgressPayload {
+func (p *progressTracker) noteResponseComplete(final execmodel.FinalData) *ProgressPayload {
 	if final.Status != "success" && final.FinalText == "" && final.Usage == nil {
 		return nil
 	}
@@ -235,9 +239,11 @@ func (p *progressTracker) noteResponseComplete(final harnesses.FinalData) *Progr
 		TurnIndex:             p.turnIndex,
 		DurationMS:            final.DurationMS,
 		TokPerSec:             TokenThroughput(outputTokens, final.DurationMS),
-		InputTokens:           finalUsageTokenPtr(final.Usage, func(u *harnesses.FinalUsage) *int { return u.InputTokens }),
-		OutputTokens:          finalUsageTokenPtr(final.Usage, func(u *harnesses.FinalUsage) *int { return u.OutputTokens }),
-		TotalTokens:           finalUsageTokenPtr(final.Usage, func(u *harnesses.FinalUsage) *int { return u.TotalTokens }),
+		InputTokens:           finalUsageTokenPtr(final.Usage, func(u *execmodel.FinalUsage) *int { return u.InputTokens }),
+		OutputTokens:          finalUsageTokenPtr(final.Usage, func(u *execmodel.FinalUsage) *int { return u.OutputTokens }),
+		CacheReadTokens:       finalUsageTokenPtr(final.Usage, func(u *execmodel.FinalUsage) *int { return u.CacheReadTokens }),
+		CacheWriteTokens:      finalUsageTokenPtr(final.Usage, func(u *execmodel.FinalUsage) *int { return u.CacheWriteTokens }),
+		TotalTokens:           finalUsageTokenPtr(final.Usage, func(u *execmodel.FinalUsage) *int { return u.TotalTokens }),
 		ContextMessages:       p.contextMessages,
 		ContextTokensEstimate: p.contextTokensEstimate,
 		SessionSummary:        p.sessionSummary(),
@@ -339,10 +345,12 @@ func (p *NativeProgressState) NoteRequest(payload NativeLLMRequestPayload) Progr
 }
 
 func (p *NativeProgressState) NoteResponse(payload NativeLLMResponsePayload) ProgressPayload {
-	usage := &harnesses.FinalUsage{
-		InputTokens:  intPtrIfPositive(payload.Usage.Input),
-		OutputTokens: intPtrIfPositive(payload.Usage.Output),
-		TotalTokens:  intPtrIfPositive(payload.Usage.Total),
+	usage := &execmodel.FinalUsage{
+		InputTokens:      intPtrIfPositive(payload.Usage.Input),
+		OutputTokens:     intPtrIfPositive(payload.Usage.Output),
+		CacheReadTokens:  intPtrIfPositive(payload.Usage.CacheRead),
+		CacheWriteTokens: intPtrIfPositive(payload.Usage.CacheWrite),
+		TotalTokens:      intPtrIfPositive(payload.Usage.Total),
 	}
 	return p.noteThinkingComplete(p.turnIndex, payload.LatencyMS, usage)
 }
@@ -384,7 +392,7 @@ func (p *NativeProgressState) NoteCompaction(payload NativeCompactionPayload) (P
 	return compaction, contextUpdate
 }
 
-func (p *NativeProgressState) NoteFinal(final harnesses.FinalData) *ProgressPayload {
+func (p *NativeProgressState) NoteFinal(final execmodel.FinalData) *ProgressPayload {
 	return p.noteResponseComplete(final)
 }
 
@@ -393,14 +401,14 @@ func (p *SubprocessProgressState) NoteRequestStart() ProgressPayload {
 	return p.noteThinkingStart(1)
 }
 
-func (p *SubprocessProgressState) NoteResponseComplete(final harnesses.FinalData) *ProgressPayload {
+func (p *SubprocessProgressState) NoteResponseComplete(final execmodel.FinalData) *ProgressPayload {
 	return p.noteResponseComplete(final)
 }
 
-func (p *SubprocessProgressState) NoteEvent(ev harnesses.Event) (ProgressPayload, bool) {
+func (p *SubprocessProgressState) NoteEvent(ev execmodel.Event) (ProgressPayload, bool) {
 	switch ev.Type {
-	case harnesses.EventTypeToolCall:
-		var payload harnesses.ToolCallData
+	case execmodel.EventTypeToolCall:
+		var payload execmodel.ToolCallData
 		if err := json.Unmarshal(ev.Data, &payload); err != nil {
 			return ProgressPayload{}, false
 		}
@@ -410,8 +418,8 @@ func (p *SubprocessProgressState) NoteEvent(ev harnesses.Event) (ProgressPayload
 		}
 		_ = p.noteToolStart(payload.Name, payload.ID, payload.Input)
 		return ProgressPayload{}, false
-	case harnesses.EventTypeToolResult:
-		var payload harnesses.ToolResultData
+	case execmodel.EventTypeToolResult:
+		var payload execmodel.ToolResultData
 		if err := json.Unmarshal(ev.Data, &payload); err != nil {
 			return ProgressPayload{}, false
 		}
@@ -429,11 +437,11 @@ func (p *SubprocessProgressState) NoteEvent(ev harnesses.Event) (ProgressPayload
 	return ProgressPayload{}, false
 }
 
-func (p *SubprocessProgressState) AnnotateToolResultDuration(ev harnesses.Event) harnesses.Event {
-	if ev.Type != harnesses.EventTypeToolResult {
+func (p *SubprocessProgressState) AnnotateToolResultDuration(ev execmodel.Event) execmodel.Event {
+	if ev.Type != execmodel.EventTypeToolResult {
 		return ev
 	}
-	var payload harnesses.ToolResultData
+	var payload execmodel.ToolResultData
 	if err := json.Unmarshal(ev.Data, &payload); err != nil {
 		return ev
 	}
@@ -452,8 +460,8 @@ func (p *SubprocessProgressState) AnnotateToolResultDuration(ev harnesses.Event)
 	return ev
 }
 
-func (p *SubprocessProgressState) NoteFinalEvent(ev harnesses.Event) (ProgressPayload, bool) {
-	var final harnesses.FinalData
+func (p *SubprocessProgressState) NoteFinalEvent(ev execmodel.Event) (ProgressPayload, bool) {
+	var final execmodel.FinalData
 	if err := json.Unmarshal(ev.Data, &final); err != nil {
 		return ProgressPayload{}, false
 	}
@@ -661,7 +669,7 @@ func intPtrIfPositive(v int) *int {
 	return &v
 }
 
-func finalUsageTokenPtr(usage *harnesses.FinalUsage, pick func(*harnesses.FinalUsage) *int) *int {
+func finalUsageTokenPtr(usage *execmodel.FinalUsage, pick func(*execmodel.FinalUsage) *int) *int {
 	if usage == nil {
 		return nil
 	}

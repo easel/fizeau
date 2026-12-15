@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/easel/fizeau/internal/modelmatch"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/provider/limits"
 	"github.com/easel/fizeau/internal/sdk/openaicompat"
 )
@@ -85,13 +85,36 @@ func RankModels(candidates []string, knownModels map[string]string, pattern stri
 	return scored, nil
 }
 
-// SelectModel picks the preferred model ID from a ranked list. Returns ""
-// if the list is empty.
+// SelectModel picks the preferred model ID from a ranked list. Fast variants
+// are never auto-selected. Returns "" when the list is empty or every
+// candidate is a Fast variant or a blank ID. An explicit configured model
+// never reaches this function.
 func SelectModel(ranked []ScoredModel) string {
-	if len(ranked) == 0 {
-		return ""
+	for _, candidate := range ranked {
+		id := strings.TrimSpace(candidate.ID)
+		if id == "" || modelcatalog.IsFastModel(id) {
+			continue
+		}
+		return id
 	}
-	return ranked[0].ID
+	return ""
+}
+
+// discoveryRefusedFast reports whether ranked contains at least one model and
+// every non-blank ID is a Fast variant.
+func discoveryRefusedFast(ranked []ScoredModel) bool {
+	saw := false
+	for _, candidate := range ranked {
+		id := strings.TrimSpace(candidate.ID)
+		if id == "" {
+			continue
+		}
+		saw = true
+		if !modelcatalog.IsFastModel(id) {
+			return false
+		}
+	}
+	return saw
 }
 
 // getAndDecode performs a GET request with optional Bearer auth and extra
@@ -123,46 +146,6 @@ func getAndDecode(ctx context.Context, timeout time.Duration, endpoint, apiKey s
 		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
-}
-
-// MatchModelIDs returns every catalog entry whose normalized form contains
-// the normalized request as a substring. Normalization lowercases, strips a
-// single leading vendor namespace, and removes all non-alphanumeric
-// separators, so "qwen/qwen3.6" and "Qwen3.6" and "qwen3.6" all match
-// "Qwen3.6-35B-A3B-4bit" and "Qwen3.6-35B-A3B-nvfp4".
-//
-// The returned slice preserves original catalog case and order. An empty slice
-// means no match; callers are responsible for deciding whether to pass the
-// original request through to the provider unchanged or to escalate.
-//
-// This is the primary matching primitive since v0.9.2 — it replaces the
-// scalar logic previously in NormalizeModelID. NormalizeModelID is retained
-// as a backward-compatible wrapper.
-func MatchModelIDs(requested string, catalog []string) []string {
-	return modelmatch.Match(requested, catalog)
-}
-
-// NormalizeModelID resolves a caller-supplied model name against the server's
-// canonical model catalog (the IDs returned by GET /v1/models).
-//
-// Prefer MatchModelIDs for new code; this wrapper is retained for backward
-// compatibility with the v0.9.1 call signature. Behaviour:
-//   - 0 matches → returns the original requested string, no error
-//   - 1 match   → returns the catalog entry, no error
-//   - 2+ matches → returns "" and an ambiguity error listing the candidates
-func NormalizeModelID(requested string, catalog []string) (string, error) {
-	if strings.TrimSpace(requested) == "" {
-		return requested, nil
-	}
-	matches := MatchModelIDs(requested, catalog)
-	switch len(matches) {
-	case 0:
-		return requested, nil
-	case 1:
-		return matches[0], nil
-	default:
-		return "", fmt.Errorf("ambiguous model %q: matches %v", requested, matches)
-	}
 }
 
 // ProbeProviderFlavor attempts to detect the provider type from a baseURL by:

@@ -530,50 +530,6 @@ func TestOverrideEventOutcomePopulatedFromFinal(t *testing.T) {
 	}
 }
 
-// TestRejectedOverrideEventOnOrphanModel covers AC #6: a pin that fails
-// pre-dispatch (orphan model) produces a rejected_override event and no
-// override event. The wrapped typed error carries the payload so callers
-// can extract it via AsRejectedOverride.
-func TestRejectedOverrideEventOnOrphanModel(t *testing.T) {
-	svc, err := fizeau.New(fizeau.ServiceOptions{ServiceConfig: &stubServiceConfig{}, QuotaRefreshContext: canceledPublicRefreshContext()})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ch, execErr := svc.Execute(context.Background(), fizeau.ServiceExecuteRequest{
-		Prompt:  "hi",
-		Harness: "gemini",
-		Model:   "minimax/minimax-m2.7",
-	})
-	if execErr == nil {
-		t.Fatal("expected typed pin error, got nil")
-	}
-	if ch != nil {
-		t.Fatalf("expected nil channel for typed pin error, got %#v", ch)
-	}
-	// The rejected_override payload is reachable via the wrapper error.
-	rejected, ok := fizeau.AsRejectedOverride(execErr)
-	if !ok {
-		t.Fatalf("AsRejectedOverride: expected wrapper carrying rejected_override payload, got %T %v", execErr, execErr)
-	}
-	if !equalStringSets(rejected.AxesOverridden, []string{"harness", "model"}) {
-		t.Fatalf("rejected.axes_overridden: got %v", rejected.AxesOverridden)
-	}
-	if rejected.UserPin.Harness != "gemini" || rejected.UserPin.Model != "minimax/minimax-m2.7" {
-		t.Fatalf("rejected.user_pin: got %+v", rejected.UserPin)
-	}
-	if rejected.Outcome != nil {
-		t.Fatalf("rejected_override must not carry outcome: got %+v", rejected.Outcome)
-	}
-	if rejected.RejectionError == "" || !strings.Contains(rejected.RejectionError, "minimax") {
-		t.Fatalf("rejected.rejection_error must surface pin failure: got %q", rejected.RejectionError)
-	}
-	// The original typed error is still extractable via errors.As.
-	var typed *fizeau.ErrHarnessModelIncompatible
-	if !errors.As(execErr, &typed) {
-		t.Fatalf("errors.As must still find ErrHarnessModelIncompatible through the wrapper: %T %v", execErr, execErr)
-	}
-}
-
 // TestOverrideEventPromptFeaturesPopulation covers AC #7: prompt_features
 // reflects ServiceExecuteRequest fields verbatim (estimated_tokens,
 // requires_tools, reasoning).
@@ -649,8 +605,8 @@ func TestRejectedOverrideEventPersistedToSessionLog(t *testing.T) {
 	}
 	ch, execErr := svc.Execute(context.Background(), fizeau.ServiceExecuteRequest{
 		Prompt:        "hi",
-		Harness:       "gemini",
-		Model:         "minimax/minimax-m2.7",
+		Harness:       "fiz",
+		Provider:      "missing",
 		SessionLogDir: dir,
 	})
 	if execErr == nil {

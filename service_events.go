@@ -177,6 +177,8 @@ type ServiceProgressData struct {
 	TokPerSec             *float64 `json:"tok_per_sec,omitempty"`
 	InputTokens           *int     `json:"input_tokens,omitempty"`
 	OutputTokens          *int     `json:"output_tokens,omitempty"`
+	CacheReadTokens       *int     `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens      *int     `json:"cache_write_tokens,omitempty"`
 	TotalTokens           *int     `json:"total_tokens,omitempty"`
 	ContextMessages       int      `json:"context_messages,omitempty"`
 	ContextTokensEstimate int      `json:"context_tokens_estimate,omitempty"`

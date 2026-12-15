@@ -16,7 +16,6 @@ func TestBuildServiceExecuteRequest_ForwardsPromptFeatures(t *testing.T) {
 	req := buildServiceExecuteRequest(serviceExecuteRequestParams{
 		Prompt:                "Reply with OK.",
 		SystemPrompt:          "System prompt",
-		Harness:               "codex",
 		Policy:                "default",
 		SelectedProvider:      "local",
 		RequestedModel:        "qwen3.5-27b",
@@ -25,9 +24,6 @@ func TestBuildServiceExecuteRequest_ForwardsPromptFeatures(t *testing.T) {
 		RequiresTools:         true,
 	})
 
-	if req.Harness != "codex" {
-		t.Fatalf("Harness=%q, want codex", req.Harness)
-	}
 	if req.Model != "Qwen3.5-27B-MLX-8bit" {
 		t.Fatalf("Model=%q, want resolved model", req.Model)
 	}
@@ -61,7 +57,6 @@ func TestRun_PassesPromptFeaturesIntoServiceRequest(t *testing.T) {
 	code := Run(Options{
 		Args: []string{
 			"run",
-			"--harness", "codex",
 			"--policy", "default",
 			"--max-iter", "1",
 			"--json",
@@ -74,23 +69,20 @@ func TestRun_PassesPromptFeaturesIntoServiceRequest(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("Run exit = %d, want 0; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
-	if gotReq.Harness != "codex" {
-		t.Fatalf("Harness=%q, want codex", gotReq.Harness)
-	}
 	if gotReq.Policy != "default" {
 		t.Fatalf("Policy=%q, want default", gotReq.Policy)
 	}
 	if gotReq.Model != "" {
-		t.Fatalf("Model=%q, want empty for service-side codex routing", gotReq.Model)
+		t.Fatalf("Model=%q, want empty for service-side routing", gotReq.Model)
 	}
 	if gotReq.Provider != "" {
-		t.Fatalf("Provider=%q, want empty for service-side codex routing", gotReq.Provider)
+		t.Fatalf("Provider=%q, want empty for service-side routing", gotReq.Provider)
 	}
 	if gotReq.EstimatedPromptTokens <= 0 {
 		t.Fatalf("EstimatedPromptTokens=%d, want > 0", gotReq.EstimatedPromptTokens)
 	}
-	if gotReq.RequiresTools {
-		t.Fatal("RequiresTools=true, want false for prompt-only codex run")
+	if !gotReq.RequiresTools {
+		t.Fatal("RequiresTools=false, want true for a native run")
 	}
 }
 
@@ -113,7 +105,6 @@ func TestRun_PassesToolRequirementIntoServiceRequest(t *testing.T) {
 	code := Run(Options{
 		Args: []string{
 			"run",
-			"--harness", "codex",
 			"--policy", "default",
 			"--anchors",
 			"--work-dir", workDir,
@@ -152,7 +143,6 @@ func TestRun_JSONResolveRouteFailureDoesNotReportStaleSelection(t *testing.T) {
 
 	req := buildServiceExecuteRequest(serviceExecuteRequestParams{
 		Prompt:                "Reply with OK.",
-		Harness:               "codex",
 		Policy:                "default",
 		SelectedProvider:      "lmstudio",
 		SelectedRoute:         "qwen3.5-27b",

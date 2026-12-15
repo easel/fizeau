@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
+	"github.com/easel/fizeau/internal/providermodel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -51,10 +51,10 @@ func TestRefreshStorm(t *testing.T) {
 	past := time.Now().Add(-2 * time.Hour)
 	require.NoError(t, os.Chtimes(stalePath, past, past))
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"studio": {
 			Type: "lmstudio",
-			Endpoints: []config.ProviderEndpoint{{
+			Endpoints: []providermodel.ProviderEndpoint{{
 				Name:    "alpha",
 				BaseURL: server.URL + "/v1",
 			}},
@@ -65,7 +65,7 @@ func TestRefreshStorm(t *testing.T) {
 
 	started := make(chan error, 2)
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, leaderCache)
+		_, err := Warmup(context.Background(), cfg, cat, leaderCache, testDiscovery)
 		started <- err
 	}()
 
@@ -79,7 +79,7 @@ func TestRefreshStorm(t *testing.T) {
 	// the active marker-owned refresh. Once waiterJoined fires, releasing the
 	// server can only produce one live /v1/models request for the burst.
 	go func() {
-		_, err := Warmup(context.Background(), cfg, cat, waiterCache)
+		_, err := Warmup(context.Background(), cfg, cat, waiterCache, testDiscovery)
 		started <- err
 	}()
 

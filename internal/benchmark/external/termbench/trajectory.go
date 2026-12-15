@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // ATIFSchemaVersion pins the trajectory schema to the version Harbor's
@@ -50,16 +50,18 @@ type TrajectoryStat struct {
 
 // Trajectory is the top-level ATIF v1.4 document.
 type Trajectory struct {
-	SchemaVersion string           `json:"schema_version"`
-	SessionID     string           `json:"session_id"`
-	TaskID        string           `json:"task_id"`
-	Agent         AgentInfo        `json:"agent"`
-	Steps         []TrajectoryStep `json:"steps"`
-	FinalMetrics  TrajectoryStat   `json:"final_metrics"`
-	FinalStatus   string           `json:"final_status,omitempty"`
-	ExitCode      int              `json:"exit_code"`
-	DurationMS    int64            `json:"duration_ms"`
-	Error         string           `json:"error,omitempty"`
+	FinalCostUSD    *float64             `json:"-"`
+	FinalCostSource execmodel.CostSource `json:"-"`
+	SchemaVersion   string               `json:"schema_version"`
+	SessionID       string               `json:"session_id"`
+	TaskID          string               `json:"task_id"`
+	Agent           AgentInfo            `json:"agent"`
+	Steps           []TrajectoryStep     `json:"steps"`
+	FinalMetrics    TrajectoryStat       `json:"final_metrics"`
+	FinalStatus     string               `json:"final_status,omitempty"`
+	ExitCode        int                  `json:"exit_code"`
+	DurationMS      int64                `json:"duration_ms"`
+	Error           string               `json:"error,omitempty"`
 }
 
 // CaptureOptions controls how harness events are folded into a trajectory.
@@ -86,7 +88,7 @@ type CaptureOptions struct {
 // Unknown event types (compaction, stall, routing_decision) are recorded
 // as "system" steps with their JSON payload in the message field, so
 // downstream reporters can still see them without breaking the schema.
-func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
+func Capture(ch <-chan execmodel.Event, opts CaptureOptions) *Trajectory {
 	if opts.StartedAt.IsZero() {
 		opts.StartedAt = time.Now().UTC()
 	}
@@ -122,14 +124,14 @@ func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
 
 	for ev := range ch {
 		switch ev.Type {
-		case harnesses.EventTypeTextDelta:
-			var td harnesses.TextDeltaData
+		case execmodel.EventTypeTextDelta:
+			var td execmodel.TextDeltaData
 			if err := json.Unmarshal(ev.Data, &td); err == nil {
 				agentText += td.Text
 			}
-		case harnesses.EventTypeToolCall:
+		case execmodel.EventTypeToolCall:
 			flushAgentText()
-			var tc harnesses.ToolCallData
+			var tc execmodel.ToolCallData
 			if err := json.Unmarshal(ev.Data, &tc); err == nil {
 				entry := &TrajectoryTC{
 					Name:  tc.Name,
@@ -138,8 +140,8 @@ func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
 				pendingTools[tc.ID] = entry
 				addStep("agent", "", []TrajectoryTC{*entry})
 			}
-		case harnesses.EventTypeToolResult:
-			var tr harnesses.ToolResultData
+		case execmodel.EventTypeToolResult:
+			var tr execmodel.ToolResultData
 			if err := json.Unmarshal(ev.Data, &tr); err == nil {
 				if tc, ok := pendingTools[tr.ID]; ok {
 					tc.Output = tr.Output
@@ -147,9 +149,9 @@ func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
 				}
 				addStep("tool", tr.Output, nil)
 			}
-		case harnesses.EventTypeFinal:
+		case execmodel.EventTypeFinal:
 			flushAgentText()
-			var fd harnesses.FinalData
+			var fd execmodel.FinalData
 			if err := json.Unmarshal(ev.Data, &fd); err == nil {
 				traj.FinalStatus = fd.Status
 				traj.ExitCode = fd.ExitCode
@@ -159,6 +161,12 @@ func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
 					addStep("agent", fd.FinalText, nil)
 				}
 				traj.FinalMetrics = finalMetricsFromFinalData(fd)
+				if cost, ok := normalizedFinalCost(fd); ok {
+					traj.FinalCostUSD = &cost
+					traj.FinalCostSource = fd.FinalCostSource
+				} else {
+					traj.FinalCostSource = execmodel.CostSourceUnknown
+				}
 			}
 		default:
 			// Preserve unknown event payloads so debugging is possible.
@@ -175,7 +183,7 @@ func Capture(ch <-chan harnesses.Event, opts CaptureOptions) *Trajectory {
 // into ATIF v1.4's scalar metrics shape. ATIF cannot distinguish unknown cost
 // from known zero, so invalid or unknown evidence remains the scalar zero
 // value without being promoted to authoritative evidence inside Fizeau.
-func finalMetricsFromFinalData(fd harnesses.FinalData) TrajectoryStat {
+func finalMetricsFromFinalData(fd execmodel.FinalData) TrajectoryStat {
 	metrics := TrajectoryStat{}
 	if fd.Usage != nil {
 		metrics.InputTokens = derefInt(fd.Usage.InputTokens)
@@ -191,12 +199,12 @@ func finalMetricsFromFinalData(fd harnesses.FinalData) TrajectoryStat {
 // normalizedFinalCost keeps validity separate from the scalar amount so a
 // reported or configured zero remains distinguishable from unknown evidence
 // until the final projection into ATIF's scalar-only metrics shape.
-func normalizedFinalCost(fd harnesses.FinalData) (float64, bool) {
+func normalizedFinalCost(fd execmodel.FinalData) (float64, bool) {
 	if fd.FinalCostUSD == nil {
 		return 0, false
 	}
 	switch fd.FinalCostSource {
-	case harnesses.CostSourceReported, harnesses.CostSourceConfigured:
+	case execmodel.CostSourceReported, execmodel.CostSourceConfigured:
 	default:
 		return 0, false
 	}

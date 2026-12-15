@@ -79,9 +79,9 @@ func TestNormalizeRunSubcommand_MultipleFlags(t *testing.T) {
 	assert.Equal(t, []string{"--model", "qwen3.5-27b", "--provider", "local", "--max-iter", "10", "Some prompt"}, remaining)
 }
 
-func TestCLISubcommandsIncludesPoliciesAndHarnesses(t *testing.T) {
+func TestCLISubcommandsIncludesPoliciesAndProviders(t *testing.T) {
 	cmd := MountCLI()
-	for _, name := range []string{"policies", "harnesses"} {
+	for _, name := range []string{"policies", "providers"} {
 		child, _, err := cmd.Find([]string{name})
 		require.NoError(t, err)
 		require.NotNil(t, child)

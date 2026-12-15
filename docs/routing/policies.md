@@ -49,3 +49,7 @@ Sticky affinity is keyed by validated `CorrelationID` and targets the server
 instance, such as `grendel` or `vidar`, rather than a model string. Related
 requests bias toward the same server instance to preserve cache locality, but
 that affinity is a score component, not a pin.
+
+## Fast model provenance
+
+A Fast SKU requires a concrete exact model pin supplied by the caller. Defaults, policy selection, aliases, and fuzzy matching cannot select a Fast SKU. Preserve `explicit_user_pin` provenance when passing an explicit request through an adapter.

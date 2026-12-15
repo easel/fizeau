@@ -1,5 +1,7 @@
 # Harness Cassette Management
 
+Historical reference. The native-only release removed the PTY adapters, cassettes, and freshness gate.
+
 ## Overview
 
 Cassettes are recorded snapshots of authenticated CLI interactions for each harness. They serve as test fixtures that prove the parser works against current TUI output and capture the stable model catalog surface.

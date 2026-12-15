@@ -9,141 +9,14 @@ import (
 	"net/http"
 	"os"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/easel/fizeau/internal/compaction"
 	"github.com/easel/fizeau/internal/discoverycache"
-	"github.com/easel/fizeau/internal/harnesses"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/routing"
 )
-
-func TestSupportedModelsForHarnessExpandsDiscoveredClaudeNames(t *testing.T) {
-	previous := subprocessHarnessModelIDs
-	t.Cleanup(func() { subprocessHarnessModelIDs = previous })
-	subprocessHarnessModelIDs = func(name string, _ harnesses.HarnessConfig) []string {
-		if name == "claude-tui" {
-			return []string{"fable-5", "fable"}
-		}
-		return nil
-	}
-
-	cfg, ok := harnesses.NewRegistry().Get("claude-tui")
-	if !ok {
-		t.Fatal("claude-tui harness is not registered")
-	}
-	models := supportedModelsForHarness("claude-tui", cfg, nil)
-	for _, want := range []string{"fable-5", "claude-fable-5", "fable"} {
-		if !slices.Contains(models, want) {
-			t.Fatalf("supported models = %v, want %q", models, want)
-		}
-		if !modelSupportedForHarness("claude-tui", cfg, want, "") {
-			t.Fatalf("modelSupportedForHarness rejected discovered equivalent %q", want)
-		}
-	}
-}
-
-func TestSupportedModelsForHarnessPreservesLiveCodexInventory(t *testing.T) {
-	previous := subprocessHarnessModelIDs
-	t.Cleanup(func() { subprocessHarnessModelIDs = previous })
-	advertised := []string{
-		"gpt-5.6-terra",
-		"gpt-5.6-terra-pro",
-		"gpt-5.6-sol",
-		"gpt-5.6-luna",
-	}
-	subprocessHarnessModelIDs = func(name string, _ harnesses.HarnessConfig) []string {
-		if name == "codex" {
-			return append([]string(nil), advertised...)
-		}
-		return nil
-	}
-
-	cfg, ok := harnesses.NewRegistry().Get("codex")
-	if !ok {
-		t.Fatal("codex harness is not registered")
-	}
-	// A nil catalog models a freshly released CLI model which has not yet been
-	// entered into the bundled catalog. The picker evidence remains available
-	// for exact route selection even though automatic ranking needs catalog
-	// power metadata.
-	got := supportedModelsForHarness("codex", cfg, nil)
-	for _, want := range advertised {
-		if !slices.Contains(got, want) {
-			t.Fatalf("Codex live route inventory = %v, missing %q", got, want)
-		}
-	}
-}
-
-// TestResolveExecuteRouteWithEngineForwardsPromptShape is the sole
-// same-package seam for the public request-to-routing-engine adapter. Concrete
-// execute-route validation and dispatch selection are owned and tested by
-// internal/serviceimpl.
-func TestResolveExecuteRouteWithEngineForwardsPromptShape(t *testing.T) {
-	catalog := loadRoutingFixtureCatalog(t, `
-version: 5
-generated_at: 2026-05-15T00:00:00Z
-policies:
-  default:
-    min_power: 1
-    max_power: 10
-    allow_local: true
-models:
-  gpt-5.5:
-    family: gpt
-    status: active
-    power: 9
-    context_window: 4096
-    surfaces:
-      codex: gpt-5.5
-  gpt-5.4:
-    family: gpt
-    status: active
-    power: 8
-    context_window: 200000
-    surfaces:
-      codex: gpt-5.4
-  gpt-5.4-mini:
-    family: gpt
-    status: active
-    power: 6
-    context_window: 200000
-    no_tools: true
-    surfaces:
-      codex: gpt-5.4-mini
-`)
-	t.Cleanup(replaceRoutingCatalogForTest(t, catalog))
-
-	svc := publicRouteTraceService(nil)
-	t.Setenv("PATH", "")
-	forceAvailableHarnessesForTest(t, svc, "codex")
-	decision, err := svc.resolveExecuteRoute(ServiceExecuteRequest{
-		Harness:               "codex",
-		Policy:                "default",
-		Prompt:                "x",
-		EstimatedPromptTokens: 100000,
-		RequiresTools:         true,
-	})
-	if err != nil {
-		t.Fatalf("resolveExecuteRoute: %v", err)
-	}
-	if decision == nil {
-		t.Fatal("resolveExecuteRoute returned nil decision")
-	}
-	if decision.Model != "gpt-5.4" {
-		t.Fatalf("Model=%q, want gpt-5.4 after prompt-shape gating", decision.Model)
-	}
-	smallCtx := findRouteCandidateByHarnessAndModel(t, decision, "codex", "gpt-5.5")
-	if smallCtx.Eligible || smallCtx.FilterReason != FilterReasonContextTooSmall {
-		t.Fatalf("gpt-5.5 candidate=%#v, want context-window rejection", smallCtx)
-	}
-	noTools := findRouteCandidateByHarnessAndModel(t, decision, "codex", "gpt-5.4-mini")
-	if noTools.Eligible || noTools.FilterReason != FilterReasonNoToolSupport {
-		t.Fatalf("gpt-5.4-mini candidate=%#v, want no-tools rejection", noTools)
-	}
-}
 
 func TestResolveExecuteRouteExplicitPreservesRequiredContextEvidence(t *testing.T) {
 	catalog := loadRoutingFixtureCatalog(t, `

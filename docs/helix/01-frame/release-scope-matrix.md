@@ -13,6 +13,11 @@ ddx:
 ---
 # v0.15 Release Scope Matrix
 
+## Current release scope
+
+The matrix below records the historical v0.15 release decision. The current native release verifies the live public service surface, including Continue and PreparePortableRuntime. The removed CLI runners, PTY tests, and cassette checks are outside the current release scope.
+
+
 ## Purpose
 
 This is the release-scope authority between the product vision and the release

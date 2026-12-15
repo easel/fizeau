@@ -346,12 +346,12 @@ func TestParityDiffAllowlistClean(t *testing.T) {
 }
 
 func TestGoRunnerExecutionSubcommandsRedirect(t *testing.T) {
-	// AC4: Verify fiz-bench matrix, sweep, run, and plan exit 2 with a message
+	// AC4: Verify fiz-bench matrix and plan exit 2 with a message
 	// matching 'use ./benchmark', while fiz-bench profiles and fiz-bench
 	// bench-sets listing subcommands remain functional.
 
 	// Test that execution subcommands redirect with the expected message
-	redirectTests := []string{"matrix", "sweep", "run", "plan"}
+	redirectTests := []string{"matrix", "plan"}
 	for _, cmd := range redirectTests {
 		t.Run(cmd, func(t *testing.T) {
 			args := []string{cmd}

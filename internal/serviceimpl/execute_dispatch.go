@@ -35,8 +35,6 @@ func DispatchExecuteRun(ctx context.Context, req ExecuteDispatchRequest, cb Exec
 		if cb.RunNative != nil {
 			cb.RunNative(ctx)
 		}
-	case "claude", "claude-tui", "codex", "gemini", "grok", "opencode", "pi":
-		runRegisteredSubprocess(ctx, req, cb)
 	case "virtual":
 		if cb.RunVirtual != nil {
 			cb.RunVirtual(ctx)
@@ -46,6 +44,10 @@ func DispatchExecuteRun(ctx context.Context, req ExecuteDispatchRequest, cb Exec
 			cb.RunScript(ctx)
 		}
 	default:
+		if req.RouteRunner.Valid() || req.RouteRunnerError != nil {
+			runRegisteredSubprocess(ctx, req, cb)
+			return
+		}
 		if cb.IsHTTPProvider != nil && cb.IsHTTPProvider(req.Decision.Harness) {
 			if cb.RunNative != nil {
 				cb.RunNative(ctx)

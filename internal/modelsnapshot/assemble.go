@@ -2,7 +2,6 @@ package modelsnapshot
 
 import (
 	"context"
-	"os/exec"
 	"sort"
 	"time"
 
@@ -161,28 +160,11 @@ func reconcilePropsModels(models []discoveredModel, includeByDefault bool, statu
 }
 
 func enumerateProviders(cfg *Config) map[string]ProviderConfig {
-	out := make(map[string]ProviderConfig, len(cfg.Providers)+2)
+	out := make(map[string]ProviderConfig, len(cfg.Providers))
 	for name, pc := range cfg.Providers {
 		out[name] = pc
 	}
-	addImplicitHarness(out, "claude-subscription", "claude", "claude")
-	addImplicitHarness(out, "codex-subscription", "codex", "codex")
 	return out
-}
-
-func addImplicitHarness(providers map[string]ProviderConfig, name, providerType, binary string) {
-	if _, exists := providers[name]; exists {
-		return
-	}
-	if _, err := exec.LookPath(binary); err != nil {
-		return
-	}
-	include := true
-	providers[name] = ProviderConfig{
-		Type:             providerType,
-		IncludeByDefault: &include,
-		Billing:          string(modelcatalog.BillingModelSubscription),
-	}
 }
 
 func nowUTC() time.Time {

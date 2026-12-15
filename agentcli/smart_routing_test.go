@@ -268,6 +268,44 @@ func TestBestModelMatch(t *testing.T) {
 	}
 }
 
+func TestSmartRouteDoesNotSubstringMatchFast(t *testing.T) {
+	if sameModelIntent("grok-4.5", "grok-4.5-fast") {
+		t.Fatal("grok-4.5 must not substring-match grok-4.5-fast")
+	}
+	if sameModelIntent("grok-4.5", "x-ai/grok-4.5-fast") {
+		t.Fatal("grok-4.5 must not substring-match a vendor-prefixed Fast id")
+	}
+	if !sameModelIntent("grok-4.5-fast", "x-ai/grok-4.5-fast") {
+		t.Fatal("an exact Fast pin must match the vendor-prefixed discovery id")
+	}
+	if sameModelIntent("x-ai/grok-4.5-fast", "grok-4.5-fast") {
+		t.Fatal("a vendor-prefixed Fast request must match the full candidate")
+	}
+	if got := bestModelMatch("grok-4.5", "", []string{"grok-4.5-fast", "x-ai/grok-4.5-fast"}); got != "" {
+		t.Fatalf("bestModelMatch substring Fast = %q, want empty", got)
+	}
+	if got := bestModelMatch("grok-4.5-fast", "", []string{"x-ai/grok-4.5-fast"}); got != "x-ai/grok-4.5-fast" {
+		t.Fatalf("bestModelMatch exact Fast = %q", got)
+	}
+	if got := bestModelMatch("", "grok-4.5-fast", []string{"grok-4.5-fast", "grok-4.5"}); got != "grok-4.5" {
+		t.Fatalf("empty request fell back to %q, want the non-fast listed model", got)
+	}
+
+	pc := agentConfig.ProviderConfig{Type: "lmstudio", BaseURL: "http://localhost:1234/v1"}
+	healthy, matched, _ := evaluateProviderCandidate(pc, "grok-4.5", "", providerModelProbe{
+		models: []string{"grok-4.5-fast"},
+	})
+	if healthy || matched != "" {
+		t.Fatalf("evaluateProviderCandidate selected a Fast sibling: healthy=%v model=%q", healthy, matched)
+	}
+	_, matched, _ = evaluateProviderCandidate(pc, "grok-4.5", "grok-4.5-fast", providerModelProbe{
+		models: []string{"grok-4.5-fast"},
+	})
+	if matched == "grok-4.5-fast" {
+		t.Fatal("configured Fast model was selected for a shorter request")
+	}
+}
+
 func TestOrderedCandidates(t *testing.T) {
 	plan := smartRoutePlan{
 		Candidates: []smartRouteCandidate{

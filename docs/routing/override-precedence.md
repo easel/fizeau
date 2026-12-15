@@ -82,3 +82,7 @@ speed, availability, endpoint/host identity, catalog reference,
 auto-routable state, exact-pin-only state, and the snapshot freshness needed to
 decide whether `fiz models --refresh` or `fiz models --refresh-all` is more
 appropriate.
+
+## Fast model provenance
+
+A Fast SKU requires a concrete exact model pin supplied by the caller. Defaults, policy selection, aliases, and fuzzy matching cannot select a Fast SKU. Preserve `explicit_user_pin` provenance when passing an explicit request through an adapter.

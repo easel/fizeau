@@ -146,13 +146,11 @@ func addMountedSubcommands(root *cobra.Command, cfg mountConfig) {
 	root.AddCommand(nativeUsageCommand())
 	root.AddCommand(nativeProvidersCommand())
 	root.AddCommand(nativePoliciesCommand())
-	root.AddCommand(nativeHarnessesCommand())
 	root.AddCommand(nativeModelsCommand())
 	root.AddCommand(nativeCheckCommand())
 	root.AddCommand(nativeCatalogCommand())
 	root.AddCommand(nativeRouteStatusCommand())
 	root.AddCommand(nativeCorpusCommand())
-	root.AddCommand(nativeImportCommand())
 	root.AddCommand(nativeUpdateCommand())
 	root.AddCommand(nativeCacheCommand())
 	for _, name := range []string{"version", "run"} {
@@ -221,12 +219,10 @@ func mountedSubcommands() []string {
 		"check",
 		"providers",
 		"policies",
-		"harnesses",
 		"catalog",
 		"cache",
 		"corpus",
 		"route-status",
-		"import",
 		"version",
 		"update",
 		"run",
@@ -244,7 +240,6 @@ func nativeRouteStatusCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().String("policy", "", "Routing policy (named power shortcut; use --min-power / --max-power for exact bounds)")
-	cmd.Flags().String("harness", "", "Pin a specific harness")
 	cmd.Flags().Bool("overrides", false, "Print override_class_breakdown over a time window")
 	cmd.Flags().String("since", "", "Time window for --overrides mode")
 	cmd.Flags().String("axis", "", "With --overrides, filter rows to this axis")
@@ -271,18 +266,6 @@ func nativePoliciesCommand() *cobra.Command {
 		Args:          cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return exitError(cmdPolicies(rootWorkDir(cmd), rootBool(cmd, "json")))
-		},
-	}
-}
-
-func nativeHarnessesCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:           "harnesses",
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Args:          cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return exitError(cmdHarnesses(rootWorkDir(cmd), rootBool(cmd, "json")))
 		},
 	}
 }
@@ -383,22 +366,6 @@ func nativeCorpusCommand() *cobra.Command {
 	promote.Flags().String("promoted-by", "", "Promotion identity")
 	promote.Flags().Bool("yes", false, "Skip confirmation")
 	cmd.AddCommand(promote)
-	return cmd
-}
-
-func nativeImportCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:           "import <pi|opencode>",
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Args:          cobra.ArbitraryArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return exitError(cmdImport(rootWorkDir(cmd), importArgs(cmd, args)))
-		},
-	}
-	cmd.Flags().Bool("diff", false, "Show imported config diff")
-	cmd.Flags().Bool("merge", false, "Merge providers into existing config")
-	cmd.Flags().Bool("project", false, "Write project config")
 	return cmd
 }
 
@@ -588,7 +555,7 @@ func routeStatusArgs(cmd *cobra.Command, args []string) []string {
 	out := changedRootBoolFlagArgs(cmd, "json")
 	out = append(out, changedRootFlagArgs(cmd, "model", "provider", "min-power", "max-power")...)
 	out = append(out, changedBoolFlagArgs(cmd, "overrides")...)
-	out = append(out, changedFlagArgs(cmd, "policy", "harness", "since", "axis")...)
+	out = append(out, changedFlagArgs(cmd, "policy", "since", "axis")...)
 	return append(out, args...)
 }
 
@@ -621,11 +588,6 @@ func corpusPromoteArgs(cmd *cobra.Command, args []string) []string {
 	return append(out, args...)
 }
 
-func importArgs(cmd *cobra.Command, args []string) []string {
-	out := append([]string{}, args...)
-	return append(out, changedBoolFlagArgs(cmd, "diff", "merge", "project")...)
-}
-
 func updateArgs(cmd *cobra.Command, args []string) []string {
 	out := changedBoolFlagArgs(cmd, "check-only", "force")
 	return append(out, args...)
@@ -650,7 +612,6 @@ func catalogCheckArgs(cmd *cobra.Command, args []string) []string {
 // until the corresponding command path has native pflag definitions.
 func NeedsLegacyPassthrough(args []string) bool {
 	valueFlags := map[string]bool{
-		"--harness":   true,
 		"--max-power": true,
 		"--max-iter":  true,
 		"--min-power": true,
@@ -680,7 +641,7 @@ func NeedsLegacyPassthrough(args []string) bool {
 			return false
 		}
 		switch arg {
-		case "log", "replay", "usage", "providers", "policies", "harnesses", "models", "check", "route-status", "corpus", "import", "update":
+		case "log", "replay", "usage", "providers", "policies", "models", "check", "route-status", "corpus", "update":
 			return false
 		case "cache":
 			if i+1 < len(args) && args[i+1] == "prune" {
@@ -707,7 +668,6 @@ func addLegacyPersistentFlags(cmd *cobra.Command) {
 	flags.StringP("p", "p", "", "Prompt (use @file to read from file)")
 	flags.Bool("json", false, "Output result as JSON")
 	flags.String("provider", "", "Named provider from config")
-	flags.String("harness", "", "Harness hard pin (selects a specific harness)")
 	flags.String("model", "", "Model route key or explicit concrete model override")
 	flags.String("policy", "", "Routing policy (cheap, default, smart, or air-gapped)")
 	flags.Bool("list-models", false, "List available models with routing metadata")
@@ -741,7 +701,6 @@ func legacyArgs(cmd *cobra.Command, args ...string) []string {
 	}
 	for _, name := range []string{
 		"cost-cap-usd",
-		"harness",
 		"max-power",
 		"max-iter",
 		"min-power",

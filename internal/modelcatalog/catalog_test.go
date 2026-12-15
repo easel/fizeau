@@ -134,14 +134,14 @@ func TestDefault_LoadsEmbeddedManifest(t *testing.T) {
 	assert.Equal(t, reasoning.ReasoningHigh, resolved.SurfacePolicy.ReasoningDefault)
 	assert.Equal(t, "embedded", resolved.ManifestSource)
 	assert.Equal(t, 5, resolved.ManifestVersion)
-	assert.Equal(t, "2026-05-08.1", resolved.CatalogVersion)
+	assert.Equal(t, "2026-12-14.1", resolved.CatalogVersion)
 }
 
 func TestEmbeddedCatalogParses(t *testing.T) {
 	catalog, err := Default()
 	require.NoError(t, err)
 	assert.Equal(t, 5, catalog.Metadata().ManifestVersion)
-	assert.Equal(t, "2026-05-08.1", catalog.Metadata().CatalogVersion)
+	assert.Equal(t, "2026-12-14.1", catalog.Metadata().CatalogVersion)
 }
 
 func TestCatalogPolicyAndPolicies(t *testing.T) {
@@ -425,6 +425,13 @@ models:
     exact_pin_only: true
     surfaces:
       agent.openai: provider/exact-only-model
+  flagged-variant:
+    family: alpha
+    status: active
+    power: 8
+    fast: true
+    surfaces:
+      agent.openai: provider/flagged-variant
   stale-model:
     family: alpha
     status: stale
@@ -461,6 +468,15 @@ models:
 	assert.Equal(t, 8, exactOnly.Power)
 	assert.True(t, exactOnly.ExactPinOnly)
 	assert.False(t, exactOnly.AutoRoutable)
+	assert.False(t, exactOnly.Fast)
+
+	flagged, ok := catalog.ModelEligibility("flagged-variant")
+	require.True(t, ok)
+	assert.True(t, flagged.Fast)
+	assert.False(t, IsFastModel("flagged-variant"))
+	byFlaggedSurface, ok := catalog.ModelEligibility("provider/flagged-variant")
+	require.True(t, ok)
+	assert.Equal(t, flagged, byFlaggedSurface)
 
 	stale, ok := catalog.ModelEligibility("stale-model")
 	require.True(t, ok)

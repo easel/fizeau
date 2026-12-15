@@ -67,11 +67,11 @@ type Timing struct {
 }
 
 type Usage struct {
-	InputTokens        int `json:"input_tokens,omitempty"`
-	OutputTokens       int `json:"output_tokens,omitempty"`
-	CachedInputTokens  int `json:"cached_input_tokens,omitempty"`
-	RetriedInputTokens int `json:"retried_input_tokens,omitempty"`
-	TotalTokens        int `json:"total_tokens,omitempty"`
+	InputTokens      int `json:"input_tokens,omitempty"`
+	OutputTokens     int `json:"output_tokens,omitempty"`
+	CacheReadTokens  int `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
+	TotalTokens      int `json:"total_tokens,omitempty"`
 }
 
 type Output struct {

@@ -30,10 +30,11 @@ type LoadOptions struct {
 
 // ModelEntry holds per-model metadata from the v5 manifest.
 type ModelEntry struct {
-	Family         string `yaml:"family,omitempty"`
-	DisplayName    string `yaml:"display_name,omitempty"`
-	Status         string `yaml:"status,omitempty"`
-	ProviderSystem string `yaml:"provider_system,omitempty"`
+	Calibration    []CalibrationRecord `yaml:"calibration,omitempty" json:"calibration,omitempty"`
+	Family         string              `yaml:"family,omitempty"`
+	DisplayName    string              `yaml:"display_name,omitempty"`
+	Status         string              `yaml:"status,omitempty"`
+	ProviderSystem string              `yaml:"provider_system,omitempty"`
 	// QuotaPool names the shared quota allocation this model burns. When unset,
 	// the model's provider_system is the effective quota pool; for example,
 	// openai-hosted models default to "openai" and ds4 models default to "ds4".
@@ -56,6 +57,7 @@ type ModelEntry struct {
 	ContextWindow      int                         `yaml:"context_window,omitempty"`
 	Power              int                         `yaml:"power,omitempty" json:"power,omitempty"`
 	ExactPinOnly       bool                        `yaml:"exact_pin_only,omitempty" json:"exact_pin_only,omitempty"`
+	Fast               bool                        `yaml:"fast,omitempty" json:"fast,omitempty"`
 	NoTools            bool                        `yaml:"no_tools,omitempty"`
 	ReasoningDefault   reasoning.Reasoning         `yaml:"reasoning_default,omitempty"`
 	ReasoningMaxTokens int                         `yaml:"reasoning_max_tokens,omitempty"`

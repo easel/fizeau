@@ -26,8 +26,6 @@ import (
 	"github.com/easel/fizeau/internal/reasoning"
 	"github.com/easel/fizeau/internal/safefs"
 	"github.com/easel/fizeau/internal/sampling"
-	"github.com/easel/fizeau/occompat"
-	"github.com/easel/fizeau/picompat"
 )
 
 // samplingProfileNudgeOnce gates the ADR-007 §7 first-use catalog-stale
@@ -125,7 +123,6 @@ func runWithOptions(opts Options) int {
 	promptFlag := fs.String("p", "", "Prompt (use @file to read from file)")
 	jsonOutput := fs.Bool("json", false, "Output result as JSON")
 	providerFlag := fs.String("provider", "", "Named provider from config (e.g., vidar, openrouter)")
-	harnessFlag := fs.String("harness", "", "Harness hard pin (selects a specific harness)")
 	model := fs.String("model", "", "Model route key or explicit concrete model override")
 	policyFlag := fs.String("policy", "", "Routing policy (cheap, default, smart, or air-gapped)")
 	listModels := fs.Bool("list-models", false, "List available models with routing metadata")
@@ -193,16 +190,12 @@ func runWithOptions(opts Options) int {
 			return cmdProviders(wd, *jsonOutput)
 		case "policies":
 			return cmdPolicies(wd, *jsonOutput)
-		case "harnesses":
-			return cmdHarnesses(wd, *jsonOutput)
 		case "catalog":
 			return cmdCatalog(wd, args[1:])
 		case "corpus":
 			return cmdCorpus(wd, args[1:])
 		case "route-status":
 			return cmdRouteStatus(wd, args[1:])
-		case "import":
-			return cmdImport(wd, args[1:])
 		case "version":
 			return cmdVersion(args[1:])
 		case "update":
@@ -220,20 +213,14 @@ func runWithOptions(opts Options) int {
 		fmt.Fprintf(os.Stderr, "%s: warning: %s\n", productinfo.BinaryName, warning)
 	}
 
-	// Check for zero-config discovery
-	checkZeroConfigDiscovery(cfg)
-
 	// Fail fast if no provider is configured before we spend tokens on a doomed run.
 	// Only applies to actual execution paths, not to help or metadata subcommands.
 	// `len(args) == 0` with no prompt flag is ambiguous — skip validation there to
 	// preserve the existing "no prompt" error precedence.
 	if len(cfg.Providers) == 0 && (*promptFlag != "" || runSubcommand) {
-		fmt.Fprintf(os.Stderr, "error: no providers configured — run '%s import pi' or '%s import opencode', set FIZEAU_PROVIDER/FIZEAU_BASE_URL, or create .fizeau/config.yaml\n", productinfo.BinaryName, productinfo.BinaryName)
+		fmt.Fprintln(os.Stderr, "error: no providers configured. Set FIZEAU_PROVIDER and FIZEAU_BASE_URL or create .fizeau/config.yaml")
 		return 2
 	}
-
-	// Check for drift
-	checkDrift(cfg, wd)
 
 	// Resolve prompt
 	var promptText string
@@ -261,7 +248,6 @@ func runWithOptions(opts Options) int {
 
 	requestedModel := strings.TrimSpace(*model)
 	providerName := strings.TrimSpace(*providerFlag)
-	harnessName := strings.TrimSpace(*harnessFlag)
 	overrides := agentConfig.ProviderOverrides{
 		Model:           requestedModel,
 		AllowDeprecated: *allowDeprecatedModel,
@@ -404,7 +390,6 @@ func runWithOptions(opts Options) int {
 		sSeed = res.Profile.Seed
 	}
 	estimatedPromptTokens := estimateRunPromptTokens(promptText, sysPrompt)
-	requiresTools := runRequiresTools(*harnessFlag, preset, flagWasSet(fs, "preset"), anchorsEnabled)
 	req := buildServiceExecuteRequest(serviceExecuteRequestParams{
 		Prompt:                  promptText,
 		SystemPrompt:            sysPrompt,
@@ -416,13 +401,13 @@ func runWithOptions(opts Options) int {
 		SelectedRoute:           selection.Route,
 		RequestedModel:          requestedModel,
 		ResolvedModel:           selection.ResolvedModel,
+		ModelProvenance:         effectiveRunModelProvenance(requestedModel, selection),
 		ExplicitProvider:        providerName != "",
 		ExplicitModel:           requestedModel != "",
 		Policy:                  *policyFlag,
-		Harness:                 harnessName,
 		Reasoning:               resolvedReasoning,
 		EstimatedPromptTokens:   estimatedPromptTokens,
-		RequiresTools:           requiresTools,
+		RequiresTools:           true,
 		NoStream:                false,
 		MinPower:                *minPower,
 		MaxPower:                *maxPower,
@@ -629,10 +614,10 @@ type serviceExecuteRequestParams struct {
 	SelectedRoute           string
 	RequestedModel          string
 	ResolvedModel           string
+	ModelProvenance         fizeau.ModelProvenance
 	ExplicitProvider        bool
 	ExplicitModel           bool
 	Policy                  string
-	Harness                 string
 	Reasoning               fizeau.Reasoning
 	EstimatedPromptTokens   int
 	RequiresTools           bool
@@ -699,7 +684,6 @@ func buildServiceExecuteRequest(params serviceExecuteRequestParams) fizeau.Servi
 		model = params.RequestedModel
 	}
 	provider := params.SelectedProvider
-	harness := params.Harness
 	selectedRoute := params.SelectedRoute
 	permissions := params.Permissions
 	if permissions == "" {
@@ -714,8 +698,8 @@ func buildServiceExecuteRequest(params serviceExecuteRequestParams) fizeau.Servi
 	req := fizeau.ServiceExecuteRequest{
 		Prompt:                  params.Prompt,
 		SystemPrompt:            params.SystemPrompt,
-		Harness:                 harness,
 		Model:                   model,
+		ModelProvenance:         params.ModelProvenance,
 		Provider:                provider,
 		Policy:                  params.Policy,
 		WorkDir:                 params.WorkDir,
@@ -763,19 +747,6 @@ func estimateRunPromptTokens(promptText, systemPrompt string) int {
 	return (total + 3) / 4
 }
 
-func runRequiresTools(harness, preset string, presetExplicit, anchorsEnabled bool) bool {
-	// SD-005 D6: only assert RequiresTools when the request surface clearly
-	// exposes tool execution. Native runs do; subprocess harnesses only do so
-	// when the caller explicitly enables a tool-bearing surface.
-	if harness == "" || harness == "fiz" {
-		return true
-	}
-	if anchorsEnabled {
-		return true
-	}
-	return presetExplicit && preset != ""
-}
-
 // flagWasSet reports whether the flag with the given name was explicitly
 // provided on the command line. Used to give explicit flag values precedence
 // over environment-variable fallbacks (e.g. --cost-cap-usd over
@@ -803,7 +774,6 @@ func normalizeRunSubcommand(args []string) (bool, []string) {
 	}
 	valueFlags := map[string]bool{
 		"cost-cap-usd": true,
-		"harness":      true,
 		"max-power":    true,
 		"max-iter":     true,
 		"min-power":    true,
@@ -847,8 +817,19 @@ type providerSelection struct {
 	Provider         string
 	RequestedModel   string
 	ResolvedModel    string
+	ModelProvenance  fizeau.ModelProvenance
 	ReasoningDefault fizeau.Reasoning
 	NoStream         bool
+}
+
+func effectiveRunModelProvenance(requestedModel string, selection providerSelection) fizeau.ModelProvenance {
+	if selection.ModelProvenance != "" {
+		return selection.ModelProvenance
+	}
+	if strings.TrimSpace(requestedModel) != "" {
+		return fizeau.ModelProvenanceExplicitUserPin
+	}
+	return ""
 }
 
 func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, requestedModel string, overrides agentConfig.ProviderOverrides) (providerSelection, agentConfig.ProviderConfig, error) {
@@ -862,19 +843,27 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 		}
 		_ = p
 		effectiveModel := pc.Model
+		prov := fizeau.ModelProvenanceConfigDefault
+		if requestedModel != "" {
+			prov = fizeau.ModelProvenanceExplicitUserPin
+		}
 		if effectiveModel == "" {
 			effectiveModel = requestedModel
 		}
 		selection := providerSelection{
-			Route:          providerName,
-			Provider:       providerName,
-			RequestedModel: requestedModel,
-			ResolvedModel:  effectiveModel,
+			Route:           providerName,
+			Provider:        providerName,
+			RequestedModel:  requestedModel,
+			ResolvedModel:   effectiveModel,
+			ModelProvenance: prov,
 		}
 		if resolved != nil {
 			selection.ReasoningDefault = fizeau.Reasoning(resolved.SurfacePolicy.ReasoningDefault)
 			if resolved.ConcreteModel != "" {
 				selection.ResolvedModel = resolved.ConcreteModel
+				if requestedModel != "" && !strings.EqualFold(resolved.ConcreteModel, requestedModel) {
+					selection.ModelProvenance = fizeau.ModelProvenanceAlias
+				}
 			}
 		}
 		return selection, pc, nil
@@ -894,10 +883,11 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 			effectiveModel = requestedModel
 		}
 		selection := providerSelection{
-			Route:          cfg.DefaultBackend,
-			RequestedModel: requestedModel,
-			ResolvedModel:  effectiveModel,
-			NoStream:       true,
+			Route:           cfg.DefaultBackend,
+			RequestedModel:  requestedModel,
+			ResolvedModel:   effectiveModel,
+			ModelProvenance: fizeau.ModelProvenanceConfigDefault,
+			NoStream:        true,
 		}
 		if bc, ok := cfg.GetBackend(cfg.DefaultBackend); ok && len(bc.Providers) > 0 {
 			idx := selectBackendProviderIndex(bc.Strategy, counter, len(bc.Providers))
@@ -913,10 +903,11 @@ func resolveRunSelection(cfg *agentConfig.Config, workDir, providerName, request
 	}
 	if requestedModel != "" {
 		selection := providerSelection{
-			Route:          requestedModel,
-			Provider:       "",
-			RequestedModel: requestedModel,
-			ResolvedModel:  requestedModel,
+			Route:           requestedModel,
+			Provider:        "",
+			RequestedModel:  requestedModel,
+			ResolvedModel:   requestedModel,
+			ModelProvenance: fizeau.ModelProvenanceExplicitUserPin,
 		}
 		return selection, agentConfig.ProviderConfig{}, nil
 	}
@@ -1366,24 +1357,6 @@ func cmdListModels(workDir string, jsonOutput bool, filter fizeau.ModelFilter) i
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %s\n", err)
 		return 1
-	}
-	if filter.Provider == "" && filter.Harness == "" {
-		harnesses, err := svc.ListHarnesses(context.Background())
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: %s\n", err)
-			return 1
-		}
-		for _, harness := range harnesses {
-			if harness.Type != "subprocess" {
-				continue
-			}
-			harnessModels, err := svc.ListModels(context.Background(), fizeau.ModelFilter{Harness: harness.Name})
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "error: %s\n", err)
-				return 1
-			}
-			models = append(models, harnessModels...)
-		}
 	}
 
 	rows := modelInventoryRows(models)
@@ -1846,413 +1819,6 @@ func checkProviderStatus(pc agentConfig.ProviderConfig) string {
 	return fmt.Sprintf("http-connected (%d models listed)", len(probe.models))
 }
 
-func cmdImport(workDir string, args []string) int {
-	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: fiz import <pi|opencode> [--diff] [--merge] [--project]")
-		return 2
-	}
-
-	source := args[0]
-	if source != "pi" && source != "opencode" {
-		fmt.Fprintf(os.Stderr, "error: unknown source %q (use 'pi' or 'opencode')\n", source)
-		return 2
-	}
-
-	// Parse flags
-	var diffOnly, merge, project bool
-	for _, arg := range args[1:] {
-		switch arg {
-		case "--diff":
-			diffOnly = true
-		case "--merge":
-			merge = true
-		case "--project":
-			project = true
-		}
-	}
-
-	// Determine output path
-	var configPath string
-	if project {
-		fmt.Fprintf(os.Stderr, "%s: warning: writing API keys to project config (.fizeau/config.yaml)\n", productinfo.BinaryName)
-		fmt.Fprintf(os.Stderr, "%s: ensure .fizeau/config.yaml is in .gitignore before committing\n", productinfo.BinaryName)
-		fmt.Fprint(os.Stderr, "Proceed? [y/N] ")
-		var response string
-		if _, err := fmt.Scanln(&response); err != nil {
-			response = ""
-		}
-		if strings.ToLower(response) != "y" {
-			return 0
-		}
-		configPath = agentConfig.ProjectConfigPath(workDir)
-		if err := safefs.MkdirAll(filepath.Dir(configPath), 0o750); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot create .fizeau directory: %v\n", err)
-			return 1
-		}
-	} else {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot determine home directory: %v\n", err)
-			return 1
-		}
-		configPath = agentConfig.GlobalConfigPath(home)
-		if err := safefs.MkdirAll(filepath.Dir(configPath), 0o750); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot create config directory: %v\n", err)
-			return 1
-		}
-	}
-
-	// Import based on source
-	if source == "pi" {
-		return importPi(configPath, diffOnly, merge)
-	} else {
-		return importOpenCode(configPath, diffOnly, merge)
-	}
-}
-
-func importPi(configPath string, diffOnly, merge bool) int {
-	piDir := picompat.DefaultPiDir()
-	if piDir == "" {
-		fmt.Fprintln(os.Stderr, "error: cannot determine pi config directory")
-		return 1
-	}
-
-	if !picompat.CheckExists() {
-		fmt.Fprintf(os.Stderr, "error: pi config not found at %s\n", piDir)
-		return 1
-	}
-
-	// Translate pi config
-	result, err := picompat.Translate(piDir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %s\n", err)
-		return 1
-	}
-
-	// Show diff if requested
-	if diffOnly {
-		return showDiff("pi", result)
-	}
-
-	// Compute source hash
-	sourceHash, _ := picompat.ComputeSourceHash(piDir)
-
-	// Load existing config
-	cfg, err := agentConfig.Load(filepath.Dir(configPath))
-	if err != nil {
-		cfg = &agentConfig.Config{}
-	}
-
-	// Merge or replace
-	if merge {
-		for name, pc := range result.Providers {
-			if existing, exists := cfg.Providers[name]; exists {
-				// Update api_key only for existing providers
-				existing.APIKey = pc.APIKey
-				cfg.Providers[name] = existing
-				fmt.Printf("updated: %s\n", name)
-			} else {
-				cfg.Providers[name] = pc
-				fmt.Printf("added: %s\n", name)
-			}
-		}
-	} else {
-		if cfg.Providers == nil {
-			cfg.Providers = make(map[string]agentConfig.ProviderConfig)
-		}
-		for name, pc := range result.Providers {
-			cfg.Providers[name] = pc
-			fmt.Printf("imported: %s\n", name)
-		}
-	}
-
-	// Set default
-	if result.Default != "" {
-		cfg.Default = result.Default
-	}
-
-	// Set import metadata
-	cfg.ImportedFrom = &agentConfig.ImportMetadata{
-		Source:     "pi",
-		Timestamp:  time.Now().Format(time.RFC3339),
-		SourceHash: sourceHash,
-	}
-
-	// Write config with secure permissions
-	if err := writeConfig(configPath, cfg); err != nil {
-		fmt.Fprintf(os.Stderr, "error: %s\n", err)
-		return 1
-	}
-
-	// Show warnings
-	for _, w := range result.Warnings {
-		fmt.Fprintf(os.Stderr, "%s: warning: %s\n", productinfo.BinaryName, w)
-	}
-
-	fmt.Printf("imported to %s\n", configPath)
-	return 0
-}
-
-func importOpenCode(configPath string, diffOnly, merge bool) int {
-	opencodeDir := occompat.DefaultOpenCodeDir()
-	if opencodeDir == "" {
-		fmt.Fprintln(os.Stderr, "error: cannot determine opencode config directory")
-		return 1
-	}
-
-	if !occompat.CheckExists() {
-		fmt.Fprintf(os.Stderr, "error: opencode config not found at %s\n", opencodeDir)
-		return 1
-	}
-
-	return importOpenCodeFrom(opencodeDir, configPath, diffOnly, merge)
-}
-
-func importOpenCodeFrom(opencodeDir, configPath string, diffOnly, merge bool) int {
-	// Load auth
-	auth, err := occompat.LoadAuth(opencodeDir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %s\n", err)
-		return 1
-	}
-
-	// Get the provider identity and API key from auth (use first entry).
-	var sourceIdentity, authKey string
-	for name, entry := range auth {
-		sourceIdentity = name
-		authKey = entry.Key
-		break
-	}
-
-	// Translate
-	result := occompat.TranslateProvider(opencodeDir, sourceIdentity, authKey)
-
-	// Show diff if requested
-	if diffOnly {
-		return showOpenCodeDiff(result)
-	}
-	if !result.HasProvider {
-		for _, w := range result.Warnings {
-			fmt.Fprintf(os.Stderr, "%s: warning: %s\n", productinfo.BinaryName, w)
-		}
-		return 0
-	}
-
-	// Compute source hash
-	sourceHash, _ := occompat.ComputeSourceHash(opencodeDir)
-
-	// Load existing config
-	cfg, err := agentConfig.Load(filepath.Dir(configPath))
-	if err != nil {
-		cfg = &agentConfig.Config{}
-	}
-
-	// Merge or replace
-	name := "opencode"
-	if merge {
-		if cfg.Providers == nil {
-			cfg.Providers = make(map[string]agentConfig.ProviderConfig)
-		}
-		if existing, exists := cfg.Providers[name]; exists {
-			existing.APIKey = result.Provider.APIKey
-			cfg.Providers[name] = existing
-			fmt.Printf("updated: %s\n", name)
-		} else {
-			cfg.Providers[name] = result.Provider
-			fmt.Printf("added: %s\n", name)
-		}
-	} else {
-		if cfg.Providers == nil {
-			cfg.Providers = make(map[string]agentConfig.ProviderConfig)
-		}
-		cfg.Providers[name] = result.Provider
-		fmt.Printf("imported: %s\n", name)
-	}
-
-	// Set import metadata
-	cfg.ImportedFrom = &agentConfig.ImportMetadata{
-		Source:     "opencode",
-		Timestamp:  time.Now().Format(time.RFC3339),
-		SourceHash: sourceHash,
-	}
-
-	// Write config with secure permissions
-	if err := writeConfig(configPath, cfg); err != nil {
-		fmt.Fprintf(os.Stderr, "error: %s\n", err)
-		return 1
-	}
-
-	// Show warnings
-	for _, w := range result.Warnings {
-		fmt.Fprintf(os.Stderr, "%s: warning: %s\n", productinfo.BinaryName, w)
-	}
-
-	fmt.Printf("imported to %s\n", configPath)
-	return 0
-}
-
-func showDiff(source string, result *picompat.TranslationResult) int {
-	fmt.Printf("%s: %s config -- what would be imported:\n\n", productinfo.BinaryName, source)
-	for name, pc := range result.Providers {
-		redactedKey := redactKey(pc.APIKey)
-		fmt.Printf("[%s]\n", name)
-		fmt.Printf("  type:    %s\n", pc.Type)
-		if pc.BaseURL != "" {
-			fmt.Printf("  url:     %s\n", pc.BaseURL)
-		}
-		if redactedKey != "" {
-			fmt.Printf("  api_key: %s\n", redactedKey)
-		}
-		if pc.Model != "" {
-			fmt.Printf("  model:   %s\n", pc.Model)
-		}
-		fmt.Println()
-	}
-	if result.Default != "" {
-		fmt.Printf("default: %s\n", result.Default)
-	}
-	if len(result.Warnings) > 0 {
-		fmt.Println("\nWarnings:")
-		for _, w := range result.Warnings {
-			fmt.Printf("  - %s\n", w)
-		}
-	}
-	return 0
-}
-
-func showOpenCodeDiff(result *occompat.TranslationResult) int {
-	fmt.Printf("%s: opencode config -- what would be imported:\n", productinfo.BinaryName)
-	if result.HasProvider {
-		pc := result.Provider
-		redactedKey := redactKey(pc.APIKey)
-		fmt.Println("[opencode]")
-		fmt.Printf("  type:    %s\n", pc.Type)
-		if pc.BaseURL != "" {
-			fmt.Printf("  url:     %s\n", pc.BaseURL)
-		}
-		if redactedKey != "" {
-			fmt.Printf("  api_key: %s\n", redactedKey)
-		}
-		if len(pc.Headers) > 0 {
-			fmt.Println("  headers:")
-			for k, v := range pc.Headers {
-				fmt.Printf("    %s: %s\n", k, v)
-			}
-		}
-	}
-	if len(result.Warnings) > 0 {
-		fmt.Println("\nWarnings:")
-		for _, w := range result.Warnings {
-			fmt.Printf("  - %s\n", w)
-		}
-	}
-	return 0
-}
-
-func redactKey(key string) string {
-	if key == "" || len(key) < 10 {
-		return key
-	}
-	if len(key) <= 10 {
-		return key
-	}
-	return key[:6] + "..." + key[len(key)-4:]
-}
-
-func writeConfig(path string, cfg *agentConfig.Config) error {
-	data, err := agentConfig.Save(cfg)
-	if err != nil {
-		return err
-	}
-	return safefs.WriteFile(path, data, 0o600)
-}
-
-// checkZeroConfigDiscovery emits a notice if no config exists but pi/opencode configs do.
-func checkZeroConfigDiscovery(cfg *agentConfig.Config) {
-	// Check if any providers are configured
-	if len(cfg.Providers) > 0 {
-		return
-	}
-
-	// Check for common env vars
-	if os.Getenv("ANTHROPIC_API_KEY") != "" ||
-		os.Getenv("OPENAI_API_KEY") != "" ||
-		os.Getenv("OPENROUTER_API_KEY") != "" {
-		return
-	}
-
-	// Check for pi config
-	if picompat.CheckExists() {
-		piDir := picompat.DefaultPiDir()
-		fmt.Fprintf(os.Stderr, "%s: no providers configured. Found pi config at %s — run '%s import pi' to import.\n", productinfo.BinaryName, piDir, productinfo.BinaryName)
-		return
-	}
-
-	// Check for opencode config
-	if occompat.CheckExists() {
-		opencodeDir := occompat.DefaultOpenCodeDir()
-		fmt.Fprintf(os.Stderr, "%s: no providers configured. Found opencode config at %s — run '%s import opencode' to import.\n", productinfo.BinaryName, opencodeDir, productinfo.BinaryName)
-		return
-	}
-}
-
-// checkDrift emits a notice if the source config has changed since import.
-func checkDrift(cfg *agentConfig.Config, workDir string) {
-	if cfg.ImportedFrom == nil || cfg.ImportedFrom.Source == "" {
-		return
-	}
-
-	// Check daily debounce
-	if !shouldCheckDrift(cfg.ImportedFrom.Source) {
-		return
-	}
-
-	// Compute current hash
-	var currentHash string
-	var err error
-
-	switch cfg.ImportedFrom.Source {
-	case "pi":
-		currentHash, err = picompat.ComputeSourceHash(picompat.DefaultPiDir())
-	case "opencode":
-		currentHash, err = occompat.ComputeSourceHash(occompat.DefaultOpenCodeDir())
-	}
-
-	if err != nil {
-		return // Can't check, just skip
-	}
-
-	if currentHash != cfg.ImportedFrom.SourceHash {
-		fmt.Fprintf(os.Stderr, "%s: %s config changed since import — run '%s import %s --diff' to review\n",
-			productinfo.BinaryName, cfg.ImportedFrom.Source, productinfo.BinaryName, cfg.ImportedFrom.Source)
-	}
-}
-
-// shouldCheckDrift checks if we should perform a drift check (once per day).
-func shouldCheckDrift(source string) bool {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return true
-	}
-
-	checkFile := filepath.Join(home, ".config", agentConfig.GlobalConfigDirName(), ".import-check-"+source)
-
-	// Check if file exists and is recent (within 24 hours)
-	info, err := os.Stat(checkFile)
-	if err == nil {
-		// File exists, check age
-		age := time.Since(info.ModTime())
-		if age < 24*time.Hour {
-			return false
-		}
-	}
-
-	// Update check file
-	_ = safefs.WriteFile(checkFile, []byte(time.Now().Format(time.RFC3339)), 0o600)
-	return true
-}
-
-// cmdVersion shows version with update availability check.
 func cmdVersion(args []string) int {
 	checkOnly := false
 	jsonFlag := false

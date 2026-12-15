@@ -261,12 +261,20 @@ func consumeStream(
 			resp.Attempt = &AttemptMetadata{}
 		}
 		if resp.Attempt.Timing == nil {
-			resp.Attempt.Timing = &TimingBreakdown{}
+			resp.Attempt.Timing = &TimingBreakdown{Source: "harness_measured"}
 		}
 		firstToken := firstOutputAt.Sub(streamStart)
 		generation := lastOutputAt.Sub(firstOutputAt)
-		resp.Attempt.Timing.FirstToken = &firstToken
-		resp.Attempt.Timing.Generation = &generation
+		timing := resp.Attempt.Timing
+		if timing.Source != "harness_measured" && (timing.FirstToken == nil || timing.Generation == nil) {
+			timing.Source = "mixed"
+		}
+		if timing.FirstToken == nil {
+			timing.FirstToken = &firstToken
+		}
+		if timing.Generation == nil {
+			timing.Generation = &generation
+		}
 	}
 
 	// Assemble tool calls from fragments

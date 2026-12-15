@@ -12,9 +12,11 @@ import (
 	"time"
 
 	fizeau "github.com/easel/fizeau"
+	"github.com/easel/fizeau/internal/benchmark/evidence"
+	"github.com/easel/fizeau/internal/benchmark/runtimeprops"
 	"github.com/easel/fizeau/internal/comparison"
 	agentConfig "github.com/easel/fizeau/internal/config"
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // benchmarkTaskCost keeps the amount and its provenance together while a
@@ -25,7 +27,7 @@ type benchmarkTaskCost struct {
 	source fizeau.CostSource
 }
 
-func benchmarkTaskCostFromFinal(fd harnesses.FinalData) benchmarkTaskCost {
+func benchmarkTaskCostFromFinal(fd execmodel.FinalData) benchmarkTaskCost {
 	if fd.FinalCostUSD == nil {
 		return benchmarkTaskCost{source: fizeau.CostSourceUnknown}
 	}
@@ -37,9 +39,9 @@ func benchmarkTaskCostFromFinal(fd harnesses.FinalData) benchmarkTaskCost {
 
 	var source fizeau.CostSource
 	switch fd.FinalCostSource {
-	case harnesses.CostSourceReported:
+	case execmodel.CostSourceReported:
 		source = fizeau.CostSourceReported
-	case harnesses.CostSourceConfigured:
+	case execmodel.CostSourceConfigured:
 		source = fizeau.CostSourceConfigured
 	default:
 		return benchmarkTaskCost{source: fizeau.CostSourceUnknown}
@@ -68,20 +70,10 @@ const CostCapSkipReason = "skipped: cost cap"
 // state the sampling controls used for parity runs.
 const DeterministicSamplingNotice = "deterministic sampling requested: temperature=0 and per-task seed=base-seed+task-index; harnesses/providers that ignore seed remain advisory"
 
-// buildRunFuncWithCap constructs a comparison.RunFunc that drives agent
-// execution via service.Execute, enforcing an optional cost cap. When
-// maxCostUSD > 0 and accumulated cost would exceed the cap, the run function
-// skips the task and returns a result with Error = CostCapSkipReason.
-// The seed parameter is used as the base for per-task ServiceExecuteRequest
-// seeds, with temperature fixed at 0 for deterministic sampling.
-func buildRunFuncWithCap(wd string, timeout time.Duration, maxCostUSD float64, baseSeed int64) (comparison.RunFunc, error) {
-	return buildRunFunc(wd, timeout, maxCostUSD, baseSeed)
-}
-
 // buildRunFunc constructs a comparison.RunFunc that drives agent execution via
 // service.Execute. The RunFunc signature is (harness, model, prompt) ->
 // RunResult per CONTRACT-003.
-func buildRunFunc(wd string, timeout time.Duration, maxCostUSD float64, baseSeed int64) (comparison.RunFunc, error) {
+func buildRunFunc(wd, provider string, timeout time.Duration, maxCostUSD float64, baseSeed int64) (comparison.RunFunc, error) {
 	cfg, err := agentConfig.Load(wd)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
@@ -146,7 +138,8 @@ func buildRunFunc(wd string, timeout time.Duration, maxCostUSD float64, baseSeed
 		bTemp := float32(0)
 		bSeed := seed
 		req := fizeau.ServiceExecuteRequest{
-			Harness:     harness,
+			Harness:     "fiz",
+			Provider:    provider,
 			Model:       model,
 			Prompt:      prompt,
 			WorkDir:     wd,
@@ -167,13 +160,13 @@ func buildRunFunc(wd string, timeout time.Duration, maxCostUSD float64, baseSeed
 		var outputBuf strings.Builder
 		for ev := range ch {
 			switch ev.Type {
-			case harnesses.EventTypeTextDelta:
-				var td harnesses.TextDeltaData
+			case execmodel.EventTypeTextDelta:
+				var td execmodel.TextDeltaData
 				if err := json.Unmarshal(ev.Data, &td); err == nil {
 					outputBuf.WriteString(td.Text)
 				}
-			case harnesses.EventTypeToolCall:
-				var tc harnesses.ToolCallData
+			case execmodel.EventTypeToolCall:
+				var tc execmodel.ToolCallData
 				if err := json.Unmarshal(ev.Data, &tc); err == nil {
 					var inputStr string
 					if tc.Input != nil {
@@ -184,8 +177,8 @@ func buildRunFunc(wd string, timeout time.Duration, maxCostUSD float64, baseSeed
 						Input: inputStr,
 					})
 				}
-			case harnesses.EventTypeFinal:
-				var fd harnesses.FinalData
+			case execmodel.EventTypeFinal:
+				var fd execmodel.FinalData
 				if err := json.Unmarshal(ev.Data, &fd); err == nil {
 					result.ExitCode = fd.ExitCode
 					result.Error = fd.Error
@@ -220,14 +213,14 @@ func cmdRun(args []string) int {
 	corpusDir := fs.String("corpus", "", "Corpus directory (default: bench/corpus relative to work-dir)")
 	workDir := fs.String("work-dir", "", "Agent working directory (default: cwd)")
 	jsonOut := fs.Bool("json", false, "Emit JSON results")
-	harnessFilter := fs.String("harness", "", "Only run against this harness")
+	providerName := fs.String("provider", "", "Native provider to benchmark (default: configured default)")
+	baseSeed := fs.Int64("seed", 1, "Base seed for deterministic task sampling")
 	maxCostUSD := fs.Float64("max-cost-usd", 0.50, "Cost cap in USD; sweep halts when accumulated cost reaches this limit (0 = no cap)")
 	timeoutSec := fs.Int("timeout", 120, "Per-task timeout in seconds")
 	resultsDir := fs.String("results-dir", "", "Directory to write result JSON (default: bench/results relative to work-dir)")
 	external := fs.String("external", "", "External benchmark adapter (currently supported: termbench)")
 	externalSubset := fs.String("external-subset", "", "Path to external benchmark subset manifest (default: scripts/beadbench/external/<adapter>-subset.json)")
 	externalTasks := fs.String("external-tasks-dir", "", "Path to external benchmark tasks directory (default: scripts/benchmark/external/terminal-bench/tasks)")
-	externalHarness := fs.String("external-harness", "fiz", "Harness label for external benchmark runs")
 	externalProvider := fs.String("external-provider", "", "Provider name for external benchmark runs (e.g. vidar, bragi)")
 	externalModel := fs.String("external-model", "", "Model ID for external benchmark runs")
 	externalPerms := fs.String("external-permissions", "", "Permissions preset override for external runs (default: trusted)")
@@ -245,7 +238,7 @@ func cmdRun(args []string) int {
 				workDir:     wd,
 				subsetPath:  *externalSubset,
 				tasksDir:    *externalTasks,
-				harness:     *externalHarness,
+				harness:     "fiz",
 				provider:    *externalProvider,
 				model:       *externalModel,
 				permissions: *externalPerms,
@@ -291,16 +284,27 @@ func cmdRun(args []string) int {
 		return 1
 	}
 
-	// Apply harness filter.
-	if *harnessFilter != "" {
-		var filtered []Candidate
-		for _, c := range candidates {
-			if c.Harness == *harnessFilter {
-				filtered = append(filtered, c)
-			}
-		}
-		candidates = filtered
+	cfg, err := agentConfig.Load(wd)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
+	provider := *providerName
+	if provider == "" {
+		provider = cfg.DefaultName()
+	}
+	pc, ok := cfg.GetProvider(provider)
+	if !ok {
+		fmt.Fprintf(os.Stderr, "benchmark: configure a provider or pass --provider (got %q)\n", provider)
+		return 1
+	}
+	var nativeCandidates []Candidate
+	for _, c := range candidates {
+		if c.Harness == "fiz" && c.Provider == provider {
+			nativeCandidates = append(nativeCandidates, c)
+		}
+	}
+	candidates = nativeCandidates
 
 	if len(candidates) == 0 {
 		fmt.Fprintf(os.Stderr, "%s run: no candidates available\n", benchCommandName())
@@ -308,24 +312,37 @@ func cmdRun(args []string) int {
 	}
 
 	timeout := time.Duration(*timeoutSec) * time.Second
-	baseSeed := time.Now().UnixNano()
-	runFn, err := buildRunFunc(wd, timeout, *maxCostUSD, baseSeed)
+	runFn, err := buildRunFunc(wd, provider, timeout, *maxCostUSD, *baseSeed)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s run: build runner: %v\n", benchCommandName(), err)
 		return 1
 	}
 	if *maxCostUSD > 0 {
 		fmt.Fprintf(os.Stderr, "%s: cost cap: $%.4f  base-seed: %d  note: %s\n",
-			benchCommandName(), *maxCostUSD, baseSeed, DeterministicSamplingNotice)
+			benchCommandName(), *maxCostUSD, *baseSeed, DeterministicSamplingNotice)
 	}
 
 	// Build a BenchmarkSuite from corpus tasks + candidates.
 	suite := buildSuite(tasks, candidates)
+	suite.Serial = true
+	props := make(map[string]evidence.RuntimeProps, len(candidates))
+	for _, candidate := range candidates {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		observed, err := runtimeprops.Extract(ctx, runtimeprops.LaneInfo{Runtime: pc.Type, BaseURL: pc.BaseURL, Model: candidate.Model})
+		cancel()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "benchmark: runtime properties for %s: %v\n", candidate.Model, err)
+		}
+		props[candidate.Model] = observed
+	}
 	result, err := comparison.RunBenchmark(runFn, suite)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s run: benchmark: %v\n", benchCommandName(), err)
 		return 1
 	}
+
+	result.BaseSeed = baseSeed
+	result.RuntimeProperties = props
 
 	// Save results.
 	outPath := filepath.Join(outDir, fmt.Sprintf("bench-%d.json", time.Now().Unix()))

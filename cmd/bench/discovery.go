@@ -38,47 +38,15 @@ func discoverCandidates(wd string) ([]Candidate, error) {
 
 	ctx := context.Background()
 
-	harnesses, err := svc.ListHarnesses(ctx)
+	models, err := svc.ListModels(ctx, fizeau.ModelFilter{Harness: "fiz"})
 	if err != nil {
-		return nil, fmt.Errorf("list harnesses: %w", err)
+		return nil, fmt.Errorf("list native models: %w", err)
 	}
-
-	// Build one candidate per available subprocess-style harness (claude, codex, etc.).
-	var candidates []Candidate
-	for _, h := range harnesses {
-		if !h.Available {
-			continue
-		}
-		// "subprocess" harnesses are billed through subscription or local binary;
-		// add a single candidate with no explicit model.
-		if h.Type == "subprocess" {
+	candidates := make([]Candidate, 0, len(models))
+	for _, model := range models {
+		if model.Provider != "" {
 			candidates = append(candidates, Candidate{
-				Harness:   h.Name,
-				CostClass: h.CostClass,
-				Available: true,
-			})
-			continue
-		}
-		// "native" harnesses are provider-backed; enumerate per-provider models.
-		models, err := svc.ListModels(ctx, fizeau.ModelFilter{
-			Harness: h.Name,
-		})
-		if err != nil || len(models) == 0 {
-			// Surface the harness even if model listing fails.
-			candidates = append(candidates, Candidate{
-				Harness:   h.Name,
-				CostClass: h.CostClass,
-				Available: true,
-			})
-			continue
-		}
-		for _, m := range models {
-			candidates = append(candidates, Candidate{
-				Harness:   h.Name,
-				Provider:  m.Provider,
-				Model:     m.ID,
-				CostClass: h.CostClass,
-				Available: m.Available,
+				Harness: "fiz", Provider: model.Provider, Model: model.ID, Available: true,
 			})
 		}
 	}

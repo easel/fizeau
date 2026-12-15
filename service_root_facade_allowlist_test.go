@@ -98,7 +98,6 @@ func TestRootFacadeSourceAllowlist(t *testing.T) {
 func TestRootFacadeTestAllowlist(t *testing.T) {
 	want := []string{
 		"claude_quota_test_helpers_test.go",
-		"harness_golden_integration_test.go",
 		"no_viable_provider_for_now_test.go",
 		"quota_header_observer_test.go",
 		"service_adr005_test.go",
@@ -107,12 +106,9 @@ func TestRootFacadeTestAllowlist(t *testing.T) {
 		"service_context_capacity_test.go",
 		"service_context_overflow_test.go",
 		"service_continuation_internal_test.go",
-		"service_contract_post_refactor_structural_test.go",
-		"service_contract_pre_refactor_baseline_test.go",
 		"service_contract_snapshot_test.go",
 		"service_cost_test.go",
 		"service_dispatch_feedback_test.go",
-		"service_execute_claudetui_default_test.go",
 		"service_execute_dispatch_test.go",
 		"service_execute_harness_pin_test.go",
 		"service_execute_session_log_adapter_test.go",
@@ -137,13 +133,11 @@ func TestRootFacadeTestAllowlist(t *testing.T) {
 		"service_routehealth_boundary_test.go",
 		"service_routehealth_ownership_test.go",
 		"service_routestatus_nil_config_test.go",
-		"service_routing_errors_test.go",
 		"service_routing_quality_test.go",
 		"service_routing_test.go",
 		"service_snapshot_autorouting_test.go",
 		"service_snapshot_test.go",
 		"service_stale_harness_reaper_unix_test.go",
-		"service_status_internal_test.go",
 		"service_test_helpers_test.go",
 		"service_transcript_ownership_test.go",
 		"service_usage_routing_quality_test.go",
@@ -2240,8 +2234,8 @@ func rootHarnessCapabilityMechanicNames() map[string]bool {
 
 // TestRootSubscriptionQuotaOwnershipBoundary prevents the deleted quota
 // adapter from returning under another filename. Root routing seams consume
-// the API-neutral internal/quota projection directly; subscription quota math
-// and projection helpers remain internal implementation details.
+// native provider quota evidence. Subscription quota projection is retained
+// only inside the routing implementation.
 func TestRootSubscriptionQuotaOwnershipBoundary(t *testing.T) {
 	if _, err := os.Stat("service_subscription_quota.go"); err == nil {
 		t.Fatal("obsolete root implementation file service_subscription_quota.go still exists")
@@ -2272,17 +2266,8 @@ func TestRootSubscriptionQuotaOwnershipBoundary(t *testing.T) {
 		})
 	}
 
-	wantCalls := map[string]int{
-		"service_execute_route.go": 1,
-		"service_routing.go":       1,
-	}
-	if len(directCalls) != len(wantCalls) {
-		t.Fatalf("direct internal/quota SubscriptionForHarness calls = %v, want %v", directCalls, wantCalls)
-	}
-	for path, want := range wantCalls {
-		if got := directCalls[path]; got != want {
-			t.Errorf("%s direct internal/quota SubscriptionForHarness calls = %d, want %d", path, got, want)
-		}
+	if len(directCalls) != 0 {
+		t.Fatalf("root contains retired quota projection calls: %v", directCalls)
 	}
 }
 

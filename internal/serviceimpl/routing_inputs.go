@@ -440,6 +440,7 @@ func RoutingModelEligibility(entries []routing.HarnessEntry, cat *modelcatalog.C
 			}
 			existing.ExactPinOnly = existing.ExactPinOnly || src.ExactPinOnly
 			existing.AutoRoutable = existing.AutoRoutable || src.AutoRoutable
+			existing.Fast = existing.Fast || src.Fast
 			eligibility[key] = existing
 			return
 		}
@@ -471,6 +472,7 @@ func RoutingModelEligibility(entries []routing.HarnessEntry, cat *modelcatalog.C
 			Power:        view.Power,
 			ExactPinOnly: view.ExactPinOnly,
 			AutoRoutable: view.AutoRoutable,
+			Fast:         view.Fast,
 		}
 		mergeInto(modelID, known)
 		addShortAlias(modelID, eligibility[modelID])

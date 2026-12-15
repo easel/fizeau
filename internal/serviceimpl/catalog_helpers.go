@@ -8,7 +8,6 @@ import (
 
 	"github.com/easel/fizeau/internal/compaction"
 	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/provider/lmstudio"
 	"github.com/easel/fizeau/internal/provider/omlx"
@@ -117,28 +116,7 @@ func ProviderTypeUsesFixedBilling(providerType string) bool {
 	return modelcatalog.BillingForProviderSystem(providerType) == modelcatalog.BillingModelFixed
 }
 
-func SubprocessHarnessModelIDs(name string, cfg harnesses.HarnessConfig) []string {
-	mdh, ok := builtin.New(name).(harnesses.ModelDiscoveryHarness)
-	if !ok {
-		return nil
-	}
-	payload, ok := cachedSubprocessDiscovery(name, mdh)
-	if !ok {
-		// Model discovery failed; return no models rather than a fallback.
-		// This enforces the no-static-fallback principle.
-		return nil
-	}
-	snapshot := payload.snapshot()
-	var models []string
-	models = AppendUniqueModelIDs(models, snapshot.Models...)
-	for _, family := range mdh.SupportedAliases() {
-		resolved, err := mdh.ResolveModelAlias(family, snapshot)
-		if err == nil && resolved != family {
-			models = AppendUniqueModelIDs(models, resolved)
-		}
-	}
-	return models
-}
+func SubprocessHarnessModelIDs(string, harnesses.HarnessConfig) []string { return nil }
 
 func SubprocessHarnessAutoRoutingModels(name string, cfg harnesses.HarnessConfig) []string {
 	models := make([]string, 0)
@@ -151,27 +129,7 @@ func SubprocessHarnessAutoRoutingModels(name string, cfg harnesses.HarnessConfig
 	return models
 }
 
-func ResolveSubprocessModelAlias(harness, model string) string {
-	switch harness {
-	case "claude":
-		return ClaudeCLIExecutableModel(model)
-	default:
-		mdh, ok := builtin.New(harness).(harnesses.ModelDiscoveryHarness)
-		if !ok {
-			return model
-		}
-		payload, ok := cachedSubprocessDiscovery(harness, mdh)
-		if !ok {
-			// Model discovery failed; return the unresolved model.
-			return model
-		}
-		resolved, err := mdh.ResolveModelAlias(model, payload.snapshot())
-		if err != nil {
-			return model
-		}
-		return resolved
-	}
-}
+func ResolveSubprocessModelAlias(harness, model string) string { return model }
 
 func ClaudeCLIExecutableModel(model string) string {
 	normalized := strings.ToLower(strings.TrimSpace(model))

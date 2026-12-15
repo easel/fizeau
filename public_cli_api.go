@@ -12,11 +12,25 @@ import (
 
 	"github.com/easel/fizeau/internal/compaction"
 	agentcore "github.com/easel/fizeau/internal/core"
+	"github.com/easel/fizeau/internal/modelcatalog"
+	"github.com/easel/fizeau/internal/modelmatch"
 	oaiProvider "github.com/easel/fizeau/internal/provider/openai"
 	"github.com/easel/fizeau/internal/session"
 	"github.com/easel/fizeau/internal/skill"
 	"github.com/easel/fizeau/internal/tool"
 	"github.com/easel/fizeau/internal/tool/anchorstore"
+)
+
+// Model provenance (re-exported for agentcli/service callers).
+
+type ModelProvenance = modelcatalog.ModelProvenance
+
+const (
+	ModelProvenanceExplicitUserPin = modelcatalog.ModelProvenanceExplicitUserPin
+	ModelProvenanceConfigDefault   = modelcatalog.ModelProvenanceConfigDefault
+	ModelProvenanceRouted          = modelcatalog.ModelProvenanceRouted
+	ModelProvenanceFuzzy           = modelcatalog.ModelProvenanceFuzzy
+	ModelProvenanceAlias           = modelcatalog.ModelProvenanceAlias
 )
 
 // Skill discovery and the load_skill tool.
@@ -81,7 +95,7 @@ func RankModels(candidates []string, knownModels map[string]string, pattern stri
 }
 
 func NormalizeModelID(requested string, catalog []string) (string, error) {
-	return oaiProvider.NormalizeModelID(requested, catalog)
+	return modelmatch.NormalizeModelID(requested, catalog)
 }
 
 // Session log inspection.

@@ -16,9 +16,6 @@ import (
 // and metric fallback; this receiver preserves the public facade and attaches
 // root-owned decision-cache and routing-quality projections.
 func (s *service) RouteStatus(ctx context.Context) (*RouteStatusReport, error) {
-	if s != nil && s.refreshScheduler != nil {
-		s.refreshScheduler.RequestPrimaryQuotaRefresh(ctx)
-	}
 	report := &RouteStatusReport{GeneratedAt: time.Now()}
 	if s != nil && s.routingQuality != nil {
 		report.RoutingQuality = fromRoutingQualityMetrics(s.routingQuality.MetricsRecent(RouteStatusRoutingQualityWindow, time.Time{}))

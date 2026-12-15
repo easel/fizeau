@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/easel/fizeau/internal/provider/utilization"
+	endpointmodel "github.com/easel/fizeau/internal/endpoint"
 )
 
 // UtilizationKey identifies one provider endpoint/model utilization sample.
@@ -27,13 +27,13 @@ type EndpointLoad struct {
 // provider endpoint. It is safe for concurrent use.
 type UtilizationStore struct {
 	mu      sync.RWMutex
-	samples map[UtilizationKey]utilization.EndpointUtilization
+	samples map[UtilizationKey]endpointmodel.EndpointUtilization
 }
 
 // NewUtilizationStore returns an empty utilization store.
 func NewUtilizationStore() *UtilizationStore {
 	return &UtilizationStore{
-		samples: make(map[UtilizationKey]utilization.EndpointUtilization),
+		samples: make(map[UtilizationKey]endpointmodel.EndpointUtilization),
 	}
 }
 
@@ -47,7 +47,7 @@ func NormalizeUtilizationKey(provider, endpoint, model string) UtilizationKey {
 }
 
 // Record stores the latest utilization sample for key.
-func (s *UtilizationStore) Record(provider, endpoint, model string, sample utilization.EndpointUtilization) {
+func (s *UtilizationStore) Record(provider, endpoint, model string, sample endpointmodel.EndpointUtilization) {
 	if s == nil {
 		return
 	}
@@ -56,12 +56,12 @@ func (s *UtilizationStore) Record(provider, endpoint, model string, sample utili
 		return
 	}
 	if sample.Freshness == "" {
-		sample.Freshness = utilization.FreshnessFresh
+		sample.Freshness = endpointmodel.FreshnessFresh
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.samples == nil {
-		s.samples = make(map[UtilizationKey]utilization.EndpointUtilization)
+		s.samples = make(map[UtilizationKey]endpointmodel.EndpointUtilization)
 	}
 	s.samples[key] = cloneUtilization(sample)
 }
@@ -70,9 +70,9 @@ func (s *UtilizationStore) Record(provider, endpoint, model string, sample utili
 // When the endpoint-specific sample is unavailable, provider-wide samples are
 // considered as a fallback so callers can still surface coarse utilization
 // evidence without guessing at private probe internals.
-func (s *UtilizationStore) Sample(provider, endpoint, model string) (utilization.EndpointUtilization, bool) {
+func (s *UtilizationStore) Sample(provider, endpoint, model string) (endpointmodel.EndpointUtilization, bool) {
 	if s == nil {
-		return utilization.EndpointUtilization{}, false
+		return endpointmodel.EndpointUtilization{}, false
 	}
 	keyProvider := strings.TrimSpace(provider)
 	keyEndpoint := strings.TrimSpace(endpoint)
@@ -81,7 +81,7 @@ func (s *UtilizationStore) Sample(provider, endpoint, model string) (utilization
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if len(s.samples) == 0 {
-		return utilization.EndpointUtilization{}, false
+		return endpointmodel.EndpointUtilization{}, false
 	}
 	if sample, ok := s.samples[NormalizeUtilizationKey(keyProvider, keyEndpoint, keyModel)]; ok {
 		return cloneUtilization(sample), true
@@ -91,7 +91,7 @@ func (s *UtilizationStore) Sample(provider, endpoint, model string) (utilization
 			return cloneUtilization(sample), true
 		}
 	}
-	return utilization.EndpointUtilization{}, false
+	return endpointmodel.EndpointUtilization{}, false
 }
 
 // EndpointLoads returns the normalized load per endpoint for provider/model.
@@ -144,7 +144,7 @@ func (s *UtilizationStore) EndpointLoads(provider, model string, leaseCounts map
 			// have a fully-qualified endpoint name.
 			sample, ok = s.samples[NormalizeUtilizationKey(keyProvider, "", keyModel)]
 		}
-		if !ok || sample.Freshness != utilization.FreshnessFresh {
+		if !ok || sample.Freshness != endpointmodel.FreshnessFresh {
 			out[endpoint] = load
 			continue
 		}
@@ -158,7 +158,7 @@ func (s *UtilizationStore) EndpointLoads(provider, model string, leaseCounts map
 	return out
 }
 
-func normalizedLoadFromSample(sample utilization.EndpointUtilization) (float64, bool) {
+func normalizedLoadFromSample(sample endpointmodel.EndpointUtilization) (float64, bool) {
 	var active int
 	var queued int
 	if sample.ActiveRequests != nil {
@@ -189,19 +189,19 @@ func normalizedLoadFromSample(sample utilization.EndpointUtilization) (float64, 
 	return float64(total), false
 }
 
-func cloneUtilization(sample utilization.EndpointUtilization) utilization.EndpointUtilization {
+func cloneUtilization(sample endpointmodel.EndpointUtilization) endpointmodel.EndpointUtilization {
 	out := sample
 	if sample.ActiveRequests != nil {
-		out.ActiveRequests = utilization.Int(*sample.ActiveRequests)
+		out.ActiveRequests = endpointmodel.Int(*sample.ActiveRequests)
 	}
 	if sample.QueuedRequests != nil {
-		out.QueuedRequests = utilization.Int(*sample.QueuedRequests)
+		out.QueuedRequests = endpointmodel.Int(*sample.QueuedRequests)
 	}
 	if sample.CacheUsage != nil {
-		out.CacheUsage = utilization.Float64(*sample.CacheUsage)
+		out.CacheUsage = endpointmodel.Float64(*sample.CacheUsage)
 	}
 	if sample.MaxConcurrency != nil {
-		out.MaxConcurrency = utilization.Int(*sample.MaxConcurrency)
+		out.MaxConcurrency = endpointmodel.Int(*sample.MaxConcurrency)
 	}
 	return out
 }

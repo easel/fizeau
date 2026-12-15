@@ -88,6 +88,7 @@ func RunBenchmark(run RunFunc, suite *BenchmarkSuite) (*BenchmarkResult, error) 
 		}
 
 		compareOpts := CompareOptions{
+			Serial:    suite.Serial,
 			Prompt:    promptText,
 			Harnesses: harnesses,
 			ArmModels: armModels,

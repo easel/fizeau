@@ -5,7 +5,7 @@ import (
 	"time"
 
 	agent "github.com/easel/fizeau/internal/core"
-	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/execmodel"
 )
 
 // SessionStartData is the data payload for a session.start event.
@@ -91,16 +91,16 @@ type SessionEndData struct {
 	ContinuationPolicy     string                   `json:"continuation_policy,omitempty"`
 	Continuation           string                   `json:"continuation,omitempty"`
 	Status                 agent.Status             `json:"status"`
-	Outcome                harnesses.SessionOutcome `json:"outcome,omitempty"`
-	Cause                  harnesses.TerminalCause  `json:"cause,omitempty"`
-	Stage                  harnesses.SessionStage   `json:"stage,omitempty"`
-	PrimaryOutcome         harnesses.SessionOutcome `json:"primary_outcome,omitempty"`
-	PrimaryCause           harnesses.TerminalCause  `json:"primary_cause,omitempty"`
-	PrimaryStage           harnesses.SessionStage   `json:"primary_stage,omitempty"`
+	Outcome                execmodel.SessionOutcome `json:"outcome,omitempty"`
+	Cause                  execmodel.TerminalCause  `json:"cause,omitempty"`
+	Stage                  execmodel.SessionStage   `json:"stage,omitempty"`
+	PrimaryOutcome         execmodel.SessionOutcome `json:"primary_outcome,omitempty"`
+	PrimaryCause           execmodel.TerminalCause  `json:"primary_cause,omitempty"`
+	PrimaryStage           execmodel.SessionStage   `json:"primary_stage,omitempty"`
 	Output                 string                   `json:"output"`
 	Tokens                 agent.TokenUsage         `json:"tokens"`
 	CostUSD                *float64                 `json:"cost_usd,omitempty"`
-	CostSource             harnesses.CostSource     `json:"cost_source"`
+	CostSource             execmodel.CostSource     `json:"cost_source"`
 	DurationMs             int64                    `json:"duration_ms"`
 	Model                  string                   `json:"model,omitempty"`
 	SelectedProvider       string                   `json:"selected_provider,omitempty"`

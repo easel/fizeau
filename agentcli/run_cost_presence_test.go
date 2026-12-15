@@ -155,7 +155,7 @@ func TestRunCostOutputUsesPresence(t *testing.T) {
 			isolateCatalogHome(t)
 			configureRunEnv(t, "test-model")
 			t.Setenv("FIZEAU_COST_CAP_USD", "")
-			args := []string{"run", "--harness", "codex", "--work-dir", t.TempDir(), "-p", "hello"}
+			args := []string{"run", "--work-dir", t.TempDir(), "-p", "hello"}
 			if tt.jsonOutput {
 				args = append(args, "--json")
 			}

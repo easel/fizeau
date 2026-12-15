@@ -5,6 +5,39 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Removed all bundled subprocess harnesses and PTY quota probes. Configure native
+  API or local HTTP providers for execution. Removed the OpenCode and Pi import
+  packages, CLI imports, harness listing command, and harness selection flags.
+  See the [migration guide](docs/native-only-migration.md) for every removed
+  exported symbol, command, and flag.
+
+### Added
+
+- Public `catalog` and `routing` packages, offline calibration ingestion in
+  `catalogdist`, and a native corpus benchmark driver.
+- Embedded catalog `2026-12-14.1` with exact explicit pinning required for Fast
+  SKUs. Chat telemetry identifies available timing phases and their source.
+
+### Fixed
+
+- Removed the retired PTY cassette freshness gate. Native provider and service
+  contract tests remain in the release verification suite.
+- Fuzzy model resolution no longer treats a Fast sibling, including a
+  vendor-prefixed discovery ID, as a match for a standard model pin. An exact
+  Fast pin still resolves to that model.
+- Provider auto-selection skips Fast variants. A model is used only when it is
+  configured explicitly.
+- `renamecheck` scans the directory it was given when `GIT_DIR` points at
+  another repository.
+- Provider-only routing honours a catalog `fast: true` flag even when the
+  model id has no "fast" token. An explicit exact pin of that model is still
+  allowed. Other exact-pin-only models stay reachable with a provider pin.
+- The CLI smart-route matcher no longer treats a Fast model id as a substring
+  match for a shorter name. An exact Fast pin, including a vendor-prefixed
+  discovery id, still matches.
+
 ## [v0.17.5] — 2026-09-21
 
 ### Fixed

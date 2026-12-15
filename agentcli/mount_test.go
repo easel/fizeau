@@ -87,13 +87,11 @@ func TestMountCLI_MigratedCommandsUseNativeFlagParsing(t *testing.T) {
 		{"replay"},
 		{"usage"},
 		{"policies"},
-		{"harnesses"},
 		{"route-status"},
 		{"corpus"},
 		{"corpus", "list"},
 		{"corpus", "promote"},
 		{"corpus", "validate"},
-		{"import"},
 		{"update"},
 		{"catalog", "update"},
 		{"catalog", "update-pricing"},
@@ -137,22 +135,6 @@ func TestMountCLI_ChildCommandsDelegateWithoutExiting(t *testing.T) {
 	}
 }
 
-func TestMountCLI_RunHelpIncludesHarnessPin(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	cmd := MountCLI(WithStdout(&stdout), WithStderr(&stderr))
-	cmd.SetArgs([]string{"run", "--help"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	help := stdout.String() + stderr.String()
-	if !strings.Contains(help, "--harness") {
-		t.Fatalf("help output missing --harness flag:\n%s", help)
-	}
-	if !strings.Contains(help, "Harness hard pin") {
-		t.Fatalf("help output missing harness hard-pin description:\n%s", help)
-	}
-}
-
 func TestNeedsLegacyPassthrough(t *testing.T) {
 	tests := []struct {
 		name string
@@ -165,10 +147,8 @@ func TestNeedsLegacyPassthrough(t *testing.T) {
 		{name: "native session command", args: []string{"--work-dir", "/tmp/work", "usage", "--since", "7d"}, want: false},
 		{name: "native route status command", args: []string{"--work-dir", "/tmp/work", "route-status", "--policy", "smart"}, want: false},
 		{name: "native policies command", args: []string{"--work-dir", "/tmp/work", "policies"}, want: false},
-		{name: "native harnesses command", args: []string{"--work-dir", "/tmp/work", "harnesses"}, want: false},
 		{name: "native read-only catalog subcommand", args: []string{"--work-dir", "/tmp/work", "catalog", "show"}, want: false},
 		{name: "native mutating catalog subcommand", args: []string{"--work-dir", "/tmp/work", "catalog", "update"}, want: false},
-		{name: "native import command", args: []string{"--work-dir", "/tmp/work", "import", "pi", "--diff"}, want: false},
 		{name: "unknown positional", args: []string{"unknown-subcommand"}, want: true},
 	}
 	for _, tt := range tests {

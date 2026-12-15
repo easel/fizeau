@@ -2,14 +2,14 @@ package modelregistry
 
 import (
 	"context"
-	"os/exec"
 	"sort"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
+	"github.com/easel/fizeau/internal/endpoint"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modeleligibility"
+	"github.com/easel/fizeau/internal/providermodel"
 )
 
 // RefreshMode controls whether Assemble refreshes stale source cache data.
@@ -30,20 +30,30 @@ const (
 	RefreshIfStale
 )
 
+// Config describes the providers in a model inventory.
+type Config struct {
+	Providers map[string]providermodel.ProviderConfig
+}
+
+// Discovery supplies model evidence adapters.
+type Discovery = endpoint.Discovery
+
 // AssembleOptions controls snapshot assembly behavior.
 type AssembleOptions struct {
+	Discovery Discovery
+
 	Refresh RefreshMode
 }
 
 // Assemble builds a ModelSnapshot from configured providers, cache-backed
 // discovery, runtime status cache state, and model catalog metadata.
-func Assemble(ctx context.Context, cfg *config.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache) (ModelSnapshot, error) {
+func Assemble(ctx context.Context, cfg *Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache) (ModelSnapshot, error) {
 	return AssembleWithOptions(ctx, cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
 }
 
 // AssembleWithOptions builds a ModelSnapshot with explicit cache refresh
 // behavior for CLI and routing consumers.
-func AssembleWithOptions(ctx context.Context, cfg *config.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, opts AssembleOptions) (ModelSnapshot, error) {
+func AssembleWithOptions(ctx context.Context, cfg *Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, opts AssembleOptions) (ModelSnapshot, error) {
 	asOf := nowUTC()
 	snapshot := ModelSnapshot{
 		AsOf:    asOf,
@@ -122,7 +132,7 @@ func AssembleWithOptions(ctx context.Context, cfg *config.Config, cat *modelcata
 
 // ActiveSources returns the cache sources that are currently configured and
 // should be preserved by cache garbage collection.
-func ActiveSources(cfg *config.Config) []discoverycache.Source {
+func ActiveSources(cfg *Config) []discoverycache.Source {
 	if cfg == nil {
 		return nil
 	}
@@ -223,27 +233,10 @@ func reconcilePropsModels(models []discoveredModel, includeByDefault bool, statu
 	return out
 }
 
-func enumerateProviders(cfg *config.Config) map[string]config.ProviderConfig {
-	out := make(map[string]config.ProviderConfig, len(cfg.Providers)+2)
+func enumerateProviders(cfg *Config) map[string]providermodel.ProviderConfig {
+	out := make(map[string]providermodel.ProviderConfig, len(cfg.Providers))
 	for name, pc := range cfg.Providers {
 		out[name] = pc
 	}
-	addImplicitHarness(out, "claude-subscription", "claude", "claude")
-	addImplicitHarness(out, "codex-subscription", "codex", "codex")
 	return out
-}
-
-func addImplicitHarness(providers map[string]config.ProviderConfig, name, providerType, binary string) {
-	if _, exists := providers[name]; exists {
-		return
-	}
-	if _, err := exec.LookPath(binary); err != nil {
-		return
-	}
-	include := true
-	providers[name] = config.ProviderConfig{
-		Type:             providerType,
-		IncludeByDefault: &include,
-		Billing:          string(modelcatalog.BillingModelSubscription),
-	}
 }

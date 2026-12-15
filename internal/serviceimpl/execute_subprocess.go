@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/processlifecycle"
 	"github.com/easel/fizeau/internal/reasoning"
 )
@@ -23,23 +24,26 @@ const (
 // SubprocessRequest is the API-neutral request data needed by subprocess
 // harness runner implementations.
 type SubprocessRequest struct {
-	Prompt            string
-	SystemPrompt      string
-	WorkDir           string
-	Permissions       string
-	Temperature       *float32
-	Seed              *int64
-	Reasoning         reasoning.Reasoning
-	Timeout           time.Duration
-	IdleTimeout       time.Duration
-	SessionLogDir     string
-	SessionID         string
-	LifecycleStateDir string
-	CleanupTimeout    time.Duration
-	Metadata          map[string]string
-	Decision          ExecuteRunnerDecision
-	Started           time.Time
-	SessionLogPath    string
+	Prompt                   string
+	SystemPrompt             string
+	RequestedModel           string
+	RequestedModelProvenance modelcatalog.ModelProvenance
+	Catalog                  *modelcatalog.Catalog
+	WorkDir                  string
+	Permissions              string
+	Temperature              *float32
+	Seed                     *int64
+	Reasoning                reasoning.Reasoning
+	Timeout                  time.Duration
+	IdleTimeout              time.Duration
+	SessionLogDir            string
+	SessionID                string
+	LifecycleStateDir        string
+	CleanupTimeout           time.Duration
+	Metadata                 map[string]string
+	Decision                 ExecuteRunnerDecision
+	Started                  time.Time
+	SessionLogPath           string
 }
 
 // SubprocessCallbacks bridge service-owned event/progress/session-log behavior
@@ -62,11 +66,42 @@ type SubprocessCallbacks struct {
 
 // RunSubprocess executes a subprocess harness and forwards its event stream.
 func RunSubprocess(ctx context.Context, req SubprocessRequest, runner harnesses.Harness, cb SubprocessCallbacks) {
+	resolvedConcrete, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      req.Decision.Model,
+		CandidateProvenance: req.Decision.ModelProvenance,
+		RequestedModel:      req.RequestedModel,
+		RequestedProvenance: req.RequestedModelProvenance,
+		Catalog:             req.Catalog,
+	})
+	if modelErr != nil {
+		durationMS := int64(0)
+		if !req.Started.IsZero() {
+			durationMS = time.Since(req.Started).Milliseconds()
+		}
+		final := harnesses.FinalData{
+			Status:     "failed",
+			Error:      modelErr.Error(),
+			DurationMS: durationMS,
+			RoutingActual: &harnesses.RoutingActual{
+				Harness:        req.Decision.Harness,
+				Provider:       req.Decision.Provider,
+				ServerInstance: req.Decision.ServerInstance,
+				Model:          req.Decision.Model,
+			},
+		}
+		emitSubprocessFinal(ctx, req, cb, harnesses.Event{
+			Type:     harnesses.EventTypeFinal,
+			Time:     time.Now().UTC(),
+			Metadata: req.Metadata,
+		}, final, TerminalOriginRouting)
+		return
+	}
 	hReq := harnesses.ExecuteRequest{
 		Prompt:            req.Prompt,
 		SystemPrompt:      req.SystemPrompt,
 		Provider:          req.Decision.Provider,
-		Model:             req.Decision.Model,
+		Model:             resolvedConcrete.Model,
+		ModelProvenance:   resolvedConcrete.Provenance,
 		WorkDir:           req.WorkDir,
 		Permissions:       req.Permissions,
 		Temperature:       subprocessTemperature(req.Temperature),

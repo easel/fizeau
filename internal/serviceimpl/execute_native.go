@@ -13,6 +13,7 @@ import (
 	"github.com/easel/fizeau/internal/compaction"
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
 const (
@@ -40,6 +41,7 @@ type NativeDecision struct {
 	Provider              string
 	ServerInstance        string
 	Model                 string
+	ModelProvenance       modelcatalog.ModelProvenance
 	SelectedContextWindow int
 	SelectedContextSource string
 	Candidates            []NativeRouteCandidate
@@ -60,8 +62,10 @@ type NativeRequest struct {
 	Prompt                    string
 	SystemPrompt              string
 	Model                     string
+	ModelProvenance           modelcatalog.ModelProvenance
 	Provider                  string
 	Harness                   string
+	Catalog                   *modelcatalog.Catalog
 	WorkDir                   string
 	Temperature               *float32
 	TopP                      *float64
@@ -156,10 +160,34 @@ func RunNative(ctx context.Context, req NativeRequest, cb NativeCallbacks) {
 	if actualProvider == "" {
 		actualProvider = req.Decision.Provider
 	}
-	actualModel := req.Decision.Model
-	if actualModel == "" {
-		actualModel = resolvedProvider.Model
+	resolvedConcrete, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      req.Decision.Model,
+		CandidateProvenance: req.Decision.ModelProvenance,
+		FallbackModel:       resolvedProvider.Model,
+		FallbackProvenance:  modelcatalog.ModelProvenanceConfigDefault,
+		RequestedModel:      req.Model,
+		RequestedProvenance: req.ModelProvenance,
+		Catalog:             req.Catalog,
+	})
+	if modelErr != nil {
+		rejectedModel := req.Decision.Model
+		if rejectedModel == "" {
+			rejectedModel = resolvedProvider.Model
+		}
+		finalize(cb, harnesses.FinalData{
+			Status:     "failed",
+			Error:      modelErr.Error(),
+			DurationMS: time.Since(req.Started).Milliseconds(),
+			RoutingActual: &harnesses.RoutingActual{
+				Harness:        actualHarness,
+				Provider:       actualProvider,
+				ServerInstance: req.Decision.ServerInstance,
+				Model:          rejectedModel,
+			},
+		}, TerminalOriginRouting)
+		return
 	}
+	actualModel := resolvedConcrete.Model
 	if provider == nil {
 		finalize(cb, harnesses.FinalData{
 			Status:     "failed",
@@ -531,7 +559,26 @@ func (p *nativeRouteProvider) Chat(ctx context.Context, messages []agentcore.Mes
 	if resolved.Provider == nil {
 		return agentcore.Response{}, fmt.Errorf("agent: provider error: no provider configured for %q", req.Provider)
 	}
-	opts.Model = candidate.Model
+	candProv := p.baseRequest.Decision.ModelProvenance
+	if strings.TrimSpace(candidate.Model) != "" &&
+		!strings.EqualFold(strings.TrimSpace(candidate.Model), strings.TrimSpace(p.baseRequest.Decision.Model)) {
+		candProv = modelcatalog.ModelProvenanceRouted
+	} else if strings.TrimSpace(candidate.Model) != "" && candProv == "" {
+		candProv = modelcatalog.ModelProvenanceRouted
+	}
+	checkedCandidate, modelErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+		CandidateModel:      candidate.Model,
+		CandidateProvenance: candProv,
+		FallbackModel:       resolved.Model,
+		FallbackProvenance:  modelcatalog.ModelProvenanceConfigDefault,
+		RequestedModel:      p.baseRequest.Model,
+		RequestedProvenance: p.baseRequest.ModelProvenance,
+		Catalog:             p.baseRequest.Catalog,
+	})
+	if modelErr != nil {
+		return agentcore.Response{}, modelErr
+	}
+	opts.Model = checkedCandidate.Model
 	resp, err := resolved.Provider.Chat(ctx, messages, tools, opts)
 	if err != nil {
 		return agentcore.Response{}, err

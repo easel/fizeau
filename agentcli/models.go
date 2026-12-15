@@ -12,10 +12,11 @@ import (
 	"text/tabwriter"
 	"time"
 
+	rootfizeau "github.com/easel/fizeau"
+	"github.com/easel/fizeau/catalog"
 	agentConfig "github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
-	"github.com/easel/fizeau/internal/modelregistry"
 	"github.com/easel/fizeau/internal/runtimesignals"
 )
 
@@ -47,12 +48,12 @@ type modelsSnapshotFreshness struct {
 
 type modelDetail struct {
 	CanonicalID       string                   `json:"canonical_id"`
-	KnownModel        modelregistry.KnownModel `json:"known_model"`
+	KnownModel        catalog.KnownModel       `json:"known_model"`
 	RawDiscoveryData  json.RawMessage          `json:"raw_discovery_data,omitempty"`
 	CatalogEntry      *modelcatalog.ModelEntry `json:"catalog_entry,omitempty"`
 	RuntimeSignal     *runtimesignals.Signal   `json:"runtime_signal,omitempty"`
 	AutoRoutable      autoRoutableComposition  `json:"auto_routable"`
-	SourceMeta        modelregistry.SourceMeta `json:"source_meta"`
+	SourceMeta        catalog.SourceMeta       `json:"source_meta"`
 	SnapshotGenerated time.Time                `json:"snapshot_generated_at"`
 	FreshnessState    string                   `json:"freshness_state,omitempty"`
 	FreshnessHint     string                   `json:"freshness_hint,omitempty"`
@@ -74,18 +75,18 @@ func cmdModels(workDir string, args []string) int {
 	}
 
 	var (
-		snapshot modelregistry.ModelSnapshot
+		snapshot catalog.ModelSnapshot
 		cfg      *agentConfig.Config
 		cat      *modelcatalog.Catalog
 		cache    *discoverycache.Cache
 	)
 	switch opts.Refresh {
 	case modelsRefreshRouting:
-		snapshot, cfg, cat, cache, err = modelsRefreshExecutor(context.Background(), workDir, modelregistry.RefreshRouting)
+		snapshot, cfg, cat, cache, err = modelsRefreshExecutor(context.Background(), workDir, catalog.RefreshRouting)
 	case modelsRefreshAll:
-		snapshot, cfg, cat, cache, err = modelsRefreshExecutor(context.Background(), workDir, modelregistry.RefreshAll)
+		snapshot, cfg, cat, cache, err = modelsRefreshExecutor(context.Background(), workDir, catalog.RefreshAll)
 	default:
-		snapshot, cfg, cat, cache, err = loadModelSnapshot(workDir, modelregistry.RefreshNone)
+		snapshot, cfg, cat, cache, err = loadModelSnapshot(workDir, catalog.RefreshNone)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %s\n", err)
@@ -94,7 +95,7 @@ func cmdModels(workDir string, args []string) int {
 
 	freshness := summarizeModelsFreshness(snapshot)
 	if opts.Refresh == modelsRefreshNone && freshness.RoutingStale && modelsBestEffortRefreshRequester != nil {
-		modelsBestEffortRefreshRequester(context.Background(), modelregistry.RefreshRouting)
+		modelsBestEffortRefreshRequester(context.Background(), catalog.RefreshRouting)
 	}
 
 	if opts.Ref != "" {
@@ -178,49 +179,51 @@ func parseModelsArgs(args []string) (modelsCommandOptions, error) {
 	return opts, nil
 }
 
-func loadModelSnapshot(workDir string, refresh modelregistry.RefreshMode) (modelregistry.ModelSnapshot, *agentConfig.Config, *modelcatalog.Catalog, *discoverycache.Cache, error) {
+func loadModelSnapshot(workDir string, refresh catalog.RefreshMode) (catalog.ModelSnapshot, *agentConfig.Config, *modelcatalog.Catalog, *discoverycache.Cache, error) {
 	cfg, err := agentConfig.Load(workDir)
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cat, err := cfg.LoadModelCatalog()
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	root, err := modelCacheRoot()
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cache := &discoverycache.Cache{Root: root}
-	snapshot, err := modelregistry.AssembleWithOptions(context.Background(), cfg, cat, cache, modelregistry.AssembleOptions{Refresh: refresh})
+	snapshot, err := catalog.AssembleInventory(context.Background(), &catalog.InventoryConfig{Providers: cfg.Providers}, cat, cache, catalog.InventoryOptions{Discovery: catalog.InventoryDiscovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, Refresh: refresh})
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	return snapshot, cfg, cat, cache, nil
 }
 
-var modelsRefreshExecutor = func(ctx context.Context, workDir string, scope modelregistry.RefreshScope) (modelregistry.ModelSnapshot, *agentConfig.Config, *modelcatalog.Catalog, *discoverycache.Cache, error) {
+var modelsRefreshExecutor = func(ctx context.Context, workDir string, scope catalog.RefreshScope) (catalog.ModelSnapshot, *agentConfig.Config, *modelcatalog.Catalog, *discoverycache.Cache, error) {
 	cfg, err := agentConfig.Load(workDir)
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cat, err := cfg.LoadModelCatalog()
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	root, err := modelCacheRoot()
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, nil, nil, nil, err
+		return catalog.ModelSnapshot{}, nil, nil, nil, err
 	}
 	cache := &discoverycache.Cache{Root: root}
-	snapshot, err := modelregistry.RefreshModels(ctx, cfg, cat, cache, scope)
+	snapshot, err := catalog.RefreshInventory(ctx, &catalog.InventoryConfig{Providers: cfg.Providers}, cat, cache, scope, catalog.InventoryDiscovery{DiscoverOpenAI: rootfizeau.DiscoverModels}, func(ctx context.Context, name, providerType, baseURL string) {
+		_, _ = runtimesignals.Warmup(ctx, cache, name, runtimesignals.CollectInput{Type: providerType, BaseURL: baseURL})
+	})
 	if err != nil {
-		return modelregistry.ModelSnapshot{}, cfg, cat, cache, err
+		return catalog.ModelSnapshot{}, cfg, cat, cache, err
 	}
 	return snapshot, cfg, cat, cache, nil
 }
 
-var modelsBestEffortRefreshRequester func(context.Context, modelregistry.RefreshScope)
+var modelsBestEffortRefreshRequester func(context.Context, catalog.RefreshScope)
 
 func modelCacheRoot() (string, error) {
 	if override := strings.TrimSpace(os.Getenv("FIZEAU_CACHE_DIR")); override != "" {
@@ -233,11 +236,11 @@ func modelCacheRoot() (string, error) {
 	return filepath.Join(cacheDir, "fizeau"), nil
 }
 
-func cmdModelsList(snapshot modelregistry.ModelSnapshot, opts modelsCommandOptions, freshness modelsSnapshotFreshness) int {
+func cmdModelsList(snapshot catalog.ModelSnapshot, opts modelsCommandOptions, freshness modelsSnapshotFreshness) int {
 	models := filterModelRows(snapshot.Models, opts)
 	if opts.JSON {
 		out := struct {
-			modelregistry.ModelSnapshot
+			catalog.ModelSnapshot
 			FreshnessState string `json:"freshness_state,omitempty"`
 			FreshnessHint  string `json:"freshness_hint,omitempty"`
 		}{
@@ -277,8 +280,8 @@ func cmdModelsList(snapshot modelregistry.ModelSnapshot, opts modelsCommandOptio
 	return 0
 }
 
-func filterModelRows(models []modelregistry.KnownModel, opts modelsCommandOptions) []modelregistry.KnownModel {
-	filtered := make([]modelregistry.KnownModel, 0, len(models))
+func filterModelRows(models []catalog.KnownModel, opts modelsCommandOptions) []catalog.KnownModel {
+	filtered := make([]catalog.KnownModel, 0, len(models))
 	for _, model := range models {
 		if opts.Provider != "" && model.Provider != opts.Provider {
 			continue
@@ -309,7 +312,7 @@ func filterModelRows(models []modelregistry.KnownModel, opts modelsCommandOption
 	return filtered
 }
 
-func suppressModelNoise(models []modelregistry.KnownModel) []modelregistry.KnownModel {
+func suppressModelNoise(models []catalog.KnownModel) []catalog.KnownModel {
 	type groupKey struct {
 		provider string
 		family   string
@@ -349,7 +352,7 @@ func suppressModelNoise(models []modelregistry.KnownModel) []modelregistry.Known
 		}
 	}
 
-	out := make([]modelregistry.KnownModel, 0, len(models))
+	out := make([]catalog.KnownModel, 0, len(models))
 	for _, model := range models {
 		if model.Configured {
 			out = append(out, model)
@@ -373,7 +376,7 @@ func suppressModelNoise(models []modelregistry.KnownModel) []modelregistry.Known
 	return out
 }
 
-func cmdModelsDetail(snapshot modelregistry.ModelSnapshot, cfg *agentConfig.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, opts modelsCommandOptions, freshness modelsSnapshotFreshness) int {
+func cmdModelsDetail(snapshot catalog.ModelSnapshot, cfg *agentConfig.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, opts modelsCommandOptions, freshness modelsSnapshotFreshness) int {
 	model, err := resolveModel(snapshot.Models, opts.Ref)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -427,22 +430,22 @@ func cmdModelsDetail(snapshot modelregistry.ModelSnapshot, cfg *agentConfig.Conf
 	return 0
 }
 
-func resolveModel(models []modelregistry.KnownModel, ref string) (modelregistry.KnownModel, error) {
+func resolveModel(models []catalog.KnownModel, ref string) (catalog.KnownModel, error) {
 	ref = strings.TrimSpace(ref)
 	if strings.Contains(ref, "/") {
 		provider, id, ok := strings.Cut(ref, "/")
 		if !ok || provider == "" || id == "" {
-			return modelregistry.KnownModel{}, fmt.Errorf("invalid model %q", ref)
+			return catalog.KnownModel{}, fmt.Errorf("invalid model %q", ref)
 		}
 		for _, model := range models {
 			if model.Provider == provider && model.ID == id {
 				return model, nil
 			}
 		}
-		return modelregistry.KnownModel{}, fmt.Errorf("unknown model %q", ref)
+		return catalog.KnownModel{}, fmt.Errorf("unknown model %q", ref)
 	}
 
-	var matches []modelregistry.KnownModel
+	var matches []catalog.KnownModel
 	lower := strings.ToLower(ref)
 	for _, model := range models {
 		id := strings.ToLower(model.ID)
@@ -453,15 +456,15 @@ func resolveModel(models []modelregistry.KnownModel, ref string) (modelregistry.
 	sort.Slice(matches, func(i, j int) bool { return canonicalModelID(matches[i]) < canonicalModelID(matches[j]) })
 	switch len(matches) {
 	case 0:
-		return modelregistry.KnownModel{}, fmt.Errorf("no model matched %q\n%s", ref, formatModelSuggestions(models, ref))
+		return catalog.KnownModel{}, fmt.Errorf("no model matched %q\n%s", ref, formatModelSuggestions(models, ref))
 	case 1:
 		return matches[0], nil
 	default:
-		return modelregistry.KnownModel{}, fmt.Errorf("ambiguous model %q\nCandidates:\n%s", ref, formatModelCandidates(matches))
+		return catalog.KnownModel{}, fmt.Errorf("ambiguous model %q\nCandidates:\n%s", ref, formatModelCandidates(matches))
 	}
 }
 
-func buildModelDetail(snapshot modelregistry.ModelSnapshot, cfg *agentConfig.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, model modelregistry.KnownModel) modelDetail {
+func buildModelDetail(snapshot catalog.ModelSnapshot, cfg *agentConfig.Config, cat *modelcatalog.Catalog, cache *discoverycache.Cache, model catalog.KnownModel) modelDetail {
 	detail := modelDetail{
 		CanonicalID:       canonicalModelID(model),
 		KnownModel:        model,
@@ -483,7 +486,7 @@ func buildModelDetail(snapshot modelregistry.ModelSnapshot, cfg *agentConfig.Con
 	return detail
 }
 
-func summarizeModelsFreshness(snapshot modelregistry.ModelSnapshot) modelsSnapshotFreshness {
+func summarizeModelsFreshness(snapshot catalog.ModelSnapshot) modelsSnapshotFreshness {
 	summary := modelsSnapshotFreshness{State: "fresh"}
 	for name, meta := range snapshot.Sources {
 		stale := meta.Stale || strings.TrimSpace(meta.Error) != ""
@@ -533,7 +536,7 @@ func rawDiscoveryData(cache *discoverycache.Cache, provider string) json.RawMess
 	return json.RawMessage(result.Data)
 }
 
-func autoRoutableBreakdown(model modelregistry.KnownModel, cfg *agentConfig.Config) autoRoutableComposition {
+func autoRoutableBreakdown(model catalog.KnownModel, cfg *agentConfig.Config) autoRoutableComposition {
 	providerOK := true
 	if cfg != nil {
 		if pc, ok := cfg.Providers[model.Provider]; ok && pc.IncludeByDefault != nil {
@@ -541,7 +544,7 @@ func autoRoutableBreakdown(model modelregistry.KnownModel, cfg *agentConfig.Conf
 		}
 	}
 	catalogOK := model.Power > 0 && model.ExclusionReason != "catalog_unknown" && model.ExclusionReason != "catalog_not_auto_routable"
-	statusOK := model.Status != modelregistry.StatusUnreachable && model.Status != modelregistry.StatusUnknown
+	statusOK := model.Status != catalog.StatusUnreachable && model.Status != catalog.StatusUnknown
 	return autoRoutableComposition{
 		AutoRoutable: model.AutoRoutable,
 		BlockedBy:    model.ExclusionReason,
@@ -563,7 +566,7 @@ func cmdCachePrune(workDir string) int {
 		return 1
 	}
 	cache := &discoverycache.Cache{Root: root}
-	if err := cache.Prune(modelregistry.ActiveSources(cfg)); err != nil {
+	if err := cache.Prune(catalog.InventorySources(&catalog.InventoryConfig{Providers: cfg.Providers})); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %s\n", err)
 		return 1
 	}
@@ -571,11 +574,11 @@ func cmdCachePrune(workDir string) int {
 	return 0
 }
 
-func canonicalModelID(model modelregistry.KnownModel) string {
+func canonicalModelID(model catalog.KnownModel) string {
 	return model.Provider + "/" + model.ID
 }
 
-func modelIdentitySummary(model modelregistry.KnownModel) string {
+func modelIdentitySummary(model catalog.KnownModel) string {
 	parts := []string{canonicalModelID(model)}
 	if model.Harness != "" {
 		parts = append(parts, "harness="+model.Harness)
@@ -595,7 +598,7 @@ func modelIdentitySummary(model modelregistry.KnownModel) string {
 	return strings.Join(parts, " ")
 }
 
-func formatModelCandidates(models []modelregistry.KnownModel) string {
+func formatModelCandidates(models []catalog.KnownModel) string {
 	lines := make([]string, 0, len(models))
 	for _, model := range models {
 		lines = append(lines, "  "+canonicalModelID(model))
@@ -603,9 +606,9 @@ func formatModelCandidates(models []modelregistry.KnownModel) string {
 	return strings.Join(lines, "\n")
 }
 
-func formatModelSuggestions(models []modelregistry.KnownModel, ref string) string {
+func formatModelSuggestions(models []catalog.KnownModel, ref string) string {
 	type scored struct {
-		model modelregistry.KnownModel
+		model catalog.KnownModel
 		score int
 	}
 	scoredModels := make([]scored, 0, len(models))
@@ -692,7 +695,7 @@ func formatModelCost(input, output float64) string {
 	return fmt.Sprintf("%.2f/%.2f", input, output)
 }
 
-func formatAuto(model modelregistry.KnownModel) string {
+func formatAuto(model catalog.KnownModel) string {
 	if model.AutoRoutable {
 		return "yes"
 	}

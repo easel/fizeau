@@ -90,7 +90,7 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 	}
 	in, snapshot := s.routingInputs(ctx, cat, modelsnapshot.RefreshBackground)
 
-	resolvedModel, modelCandidates, modelErr := s.resolveModelConstraint(req.Harness, req.Provider, req.Model, in, cat)
+	resolvedModel, resolvedProvenance, modelCandidates, modelErr := s.resolveModelConstraint(req.Harness, req.Provider, req.Model, req.ModelProvenance, in, cat)
 	if modelErr != nil {
 		result := &RouteDecision{
 			RequestedPolicy: req.Policy,
@@ -104,6 +104,7 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 
 	rReq := routing.Request{
 		Model:                 resolvedModel,
+		ModelProvenance:       resolvedProvenance,
 		Provider:              req.Provider,
 		Harness:               req.Harness,
 		Reasoning:             effectiveReasoningString(req.Reasoning),
@@ -167,7 +168,22 @@ func (s *service) ResolveRoute(ctx context.Context, req RouteRequest) (*RouteDec
 	if result != nil {
 		result.RequestedPolicy = req.Policy
 		result.PowerPolicy = powerPolicy
+		beforeAlias := result.Model
 		result.Model = resolveSubprocessModelAliasWithCatalog(result.Harness, result.Model, cat)
+		if result.Model != "" && !strings.EqualFold(result.Model, beforeAlias) {
+			result.ModelProvenance = modelcatalog.ModelProvenanceAlias
+		}
+		if result.Model != "" {
+			if _, fastErr := modelcatalog.ResolveConcreteModel(modelcatalog.ConcreteModelRequest{
+				CandidateModel:      result.Model,
+				CandidateProvenance: result.ModelProvenance,
+				RequestedModel:      req.Model,
+				RequestedProvenance: req.ModelProvenance,
+				Catalog:             cat,
+			}); fastErr != nil {
+				return result, fastErr
+			}
+		}
 		result.Power = catalogPowerForModel(cat, result.Model)
 	}
 	s.cacheRouteDecision(req.Model, result)
@@ -228,13 +244,14 @@ func routeDecisionFromInternal(dec *routing.Decision, powerPolicy RoutePowerPoli
 		return nil
 	}
 	return &RouteDecision{
-		Harness:        dec.Harness,
-		Provider:       dec.Provider,
-		Endpoint:       dec.Endpoint,
-		ServerInstance: dec.ServerInstance,
-		Model:          dec.Model,
-		Reason:         dec.Reason,
-		Candidates:     routeCandidatesFromInternal(dec.Candidates, powerPolicy),
+		Harness:         dec.Harness,
+		Provider:        dec.Provider,
+		Endpoint:        dec.Endpoint,
+		ServerInstance:  dec.ServerInstance,
+		Model:           dec.Model,
+		ModelProvenance: dec.ModelProvenance,
+		Reason:          dec.Reason,
+		Candidates:      routeCandidatesFromInternal(dec.Candidates, powerPolicy),
 	}
 }
 
@@ -914,21 +931,6 @@ func (s *service) routingInputs(ctx context.Context, cat *modelcatalog.Catalog, 
 		}
 		st := statusByName[name]
 		entry := routingHarnessEntryFromMetadata(name, cfg, st)
-
-		if qs, ok := quotaimpl.SubscriptionForHarness(name, time.Now()); ok {
-			entry.QuotaOK = qs.OK
-			entry.QuotaStale = qs.Present && !qs.Fresh
-			// Fail-open contract: a subscription harness is hard-gated ONLY on
-			// PROVEN exhaustion (qs.Exhausted). Unknown/stale/unavailable quota
-			// keeps it eligible — QuotaOK=false still demotes it in score.go, so
-			// a healthy harness is preferred, but an unconfirmed-quota harness is
-			// never fabricated into "no viable provider". (Was: =qs.OK, which
-			// collapsed Unknown into the same hard gate as Blocked.)
-			entry.SubscriptionOK = !qs.Exhausted
-			entry.QuotaPercentUsed = qs.PercentUsed
-			entry.QuotaTrend = qs.Trend
-			entry.QuotaReason = qs.Reason
-		}
 
 		entries = append(entries, entry)
 	}

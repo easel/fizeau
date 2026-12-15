@@ -1,6 +1,6 @@
 version: 5
-generated_at: '2026-04-27T00:00:00Z'
-catalog_version: 2026-05-08.1
+generated_at: '2026-12-14T00:00:00Z'
+catalog_version: 2026-12-14.1
 sampling_profiles:
   code:
     temperature: 0.6
@@ -187,6 +187,8 @@ models:
       agent.openai: gpt-5.4-mini
       codex: gpt-5.4-mini
     reasoning_default: 'off'
+  # Source: docs.grok.com models-and-pricing
+  # Grok costUsdTick is 1e-10 dollars (49 sessions priced at list rates came to $344 against $337 recorded).
   grok-4.5:
     family: grok
     display_name: Grok 4.5
@@ -216,6 +218,226 @@ models:
     surfaces:
       grok: grok-4.5
     reasoning_default: high
+  # Not to be used (Fast variant).
+  grok-4.5-fast:
+    family: grok
+    display_name: Grok 4.5 Fast
+    status: deprecated
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 0
+    exact_pin_only: true
+    fast: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-07-08'
+      cost_input_per_m: 4.0
+      cost_output_per_m: 18.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Not to be used; Fast variant priced higher than standard Grok 4.5.
+    cost_input_per_m: 4.0
+    cost_output_per_m: 18.0
+    cost_cache_read_per_m: 1.0
+    benchmark_as_of: '2026-07-08'
+  grok-4.6:
+    family: grok
+    display_name: Grok 4.6
+    status: active
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 9
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 2.0
+      cost_output_per_m: 6.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Published list pricing from docs.grok.com models-and-pricing; exact_pin_only to preserve existing auto-routing.
+    cost_input_per_m: 2.0
+    cost_output_per_m: 6.0
+    cost_cache_read_per_m: 0.5
+    benchmark_as_of: '2026-12-14'
+  # Not to be used (Fast variant).
+  grok-4.6-fast:
+    family: grok
+    display_name: Grok 4.6 Fast
+    status: deprecated
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 0
+    exact_pin_only: true
+    fast: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 4.0
+      cost_output_per_m: 12.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Not to be used; Fast variant priced higher than standard Grok 4.6.
+    cost_input_per_m: 4.0
+    cost_output_per_m: 12.0
+    cost_cache_read_per_m: 1.0
+    benchmark_as_of: '2026-12-14'
+  grok-4.7:
+    family: grok
+    display_name: Grok 4.7
+    status: active
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 9
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 2.0
+      cost_output_per_m: 6.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Published list pricing from docs.grok.com models-and-pricing; exact_pin_only to preserve existing auto-routing.
+    cost_input_per_m: 2.0
+    cost_output_per_m: 6.0
+    cost_cache_read_per_m: 0.5
+    benchmark_as_of: '2026-12-14'
+  # Not to be used (Fast variant).
+  grok-4.7-fast:
+    family: grok
+    display_name: Grok 4.7 Fast
+    status: deprecated
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 0
+    exact_pin_only: true
+    fast: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 4.0
+      cost_output_per_m: 12.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Not to be used; Fast variant priced higher than standard Grok 4.7.
+    cost_input_per_m: 4.0
+    cost_output_per_m: 12.0
+    cost_cache_read_per_m: 1.0
+    benchmark_as_of: '2026-12-14'
+  grok-4.7-500k:
+    family: grok
+    display_name: Grok 4.7 (500k context)
+    status: active
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 9
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 4.0
+      cost_output_per_m: 12.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Published 500k context list pricing from docs.grok.com models-and-pricing; exact_pin_only to preserve existing auto-routing.
+    cost_input_per_m: 4.0
+    cost_output_per_m: 12.0
+    cost_cache_read_per_m: 1.0
+    context_window: 500000
+    benchmark_as_of: '2026-12-14'
+  # Not to be used (Fast variant).
+  grok-4.7-500k-fast:
+    family: grok
+    display_name: Grok 4.7 Fast (500k context)
+    status: deprecated
+    provider_system: xai
+    quota_pool: xai-grok
+    deployment_class: managed_cloud_frontier
+    power: 0
+    exact_pin_only: true
+    fast: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 6.0
+      cost_output_per_m: 18.0
+      deployment_class: managed_cloud_frontier
+      override_reason: Not to be used; Fast variant priced higher than standard Grok 4.7 500k.
+    cost_input_per_m: 6.0
+    cost_output_per_m: 18.0
+    cost_cache_read_per_m: 1.5
+    context_window: 500000
+    benchmark_as_of: '2026-12-14'
+  composer-2.5:
+    family: composer
+    display_name: Composer 2.5
+    status: active
+    provider_system: cursor
+    deployment_class: metered_cloud
+    power: 7
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 0.5
+      cost_output_per_m: 2.5
+      deployment_class: metered_cloud
+      override_reason: Published list pricing entry; exact_pin_only to preserve existing auto-routing.
+    cost_input_per_m: 0.5
+    cost_output_per_m: 2.5
+    cost_cache_read_per_m: 0.2
+    benchmark_as_of: '2026-12-14'
+  # Not to be used (Fast variant).
+  composer-2.5-fast:
+    family: composer
+    display_name: Composer 2.5 Fast
+    status: deprecated
+    provider_system: cursor
+    deployment_class: metered_cloud
+    power: 0
+    exact_pin_only: true
+    fast: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      cost_input_per_m: 3.0
+      cost_output_per_m: 15.0
+      deployment_class: metered_cloud
+      override_reason: Not to be used; Fast variant priced higher than standard Composer 2.5.
+    cost_input_per_m: 3.0
+    cost_output_per_m: 15.0
+    cost_cache_read_per_m: 0.5
+    benchmark_as_of: '2026-12-14'
+  # Gemini 4 Neon: premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews.
+  # List price: unknown (not found in Fizeau repo or docs; omitted rather than guessed).
+  gemini-4-neon:
+    family: gemini
+    display_name: Gemini 4 Neon
+    status: active
+    provider_system: google
+    deployment_class: managed_cloud_frontier
+    power: 9
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      deployment_class: managed_cloud_frontier
+      override_reason: Premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
+  # Gemini 4 Hydrogen: cheap workhorse tier.
+  # List price: unknown (not found in Fizeau repo or docs; omitted rather than guessed).
+  gemini-4-hydrogen:
+    family: gemini
+    display_name: Gemini 4 Hydrogen
+    status: active
+    provider_system: google
+    deployment_class: metered_cloud
+    power: 7
+    exact_pin_only: true
+    power_provenance:
+      method: catalog_bootstrap_cost_recency
+      recency: '2026-12-14'
+      deployment_class: metered_cloud
+      override_reason: Cheap workhorse tier; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
   gemini-2.5-flash:
     family: gemini
     display_name: Gemini 2.5 Flash

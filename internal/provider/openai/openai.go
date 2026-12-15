@@ -186,7 +186,11 @@ func (p *Provider) resolveModel(ctx context.Context) (string, error) {
 		p.discoveredModels = ranked
 		selected := SelectModel(ranked)
 		if selected == "" {
-			p.discoverErr = fmt.Errorf("openai: no models returned by %s/models", p.baseURL)
+			if discoveryRefusedFast(ranked) {
+				p.discoverErr = fmt.Errorf("openai: refusing to auto-select a fast variant from %s/models", p.baseURL)
+			} else {
+				p.discoverErr = fmt.Errorf("openai: no models returned by %s/models", p.baseURL)
+			}
 			return
 		}
 		p.model = selected

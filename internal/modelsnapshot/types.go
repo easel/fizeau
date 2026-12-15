@@ -3,6 +3,8 @@ package modelsnapshot
 import (
 	"time"
 
+	"github.com/easel/fizeau/internal/endpoint"
+
 	"github.com/easel/fizeau/internal/modelcatalog"
 )
 
@@ -26,6 +28,8 @@ const (
 
 // AssembleOptions controls snapshot assembly behavior.
 type AssembleOptions struct {
+	Discovery endpoint.Discovery
+
 	Refresh RefreshMode
 }
 

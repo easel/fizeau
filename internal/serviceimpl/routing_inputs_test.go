@@ -358,6 +358,111 @@ func TestBuildProviderContextWindowsPreservesUnknown(t *testing.T) {
 	}
 }
 
+func TestRoutingModelEligibilityHonoursCatalogFastFlag(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "models.yaml")
+	manifest := `
+version: 5
+generated_at: 2026-12-14T00:00:00Z
+catalog_version: fast-flag-test
+policies:
+  default:
+    min_power: 5
+    max_power: 9
+models:
+  flagged-variant:
+    family: alpha
+    status: active
+    power: 8
+    fast: true
+    surfaces:
+      agent.openai: flagged-variant
+  plain-model:
+    family: alpha
+    status: active
+    power: 8
+    surfaces:
+      agent.openai: plain-model
+  pin-only-model:
+    family: alpha
+    status: active
+    power: 5
+    exact_pin_only: true
+    surfaces:
+      agent.openai: pin-only-model
+`
+	if err := os.WriteFile(path, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := modelcatalog.Load(modelcatalog.LoadOptions{ManifestPath: path, RequireExternal: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if modelcatalog.IsFastModel("flagged-variant") {
+		t.Fatal("flagged-variant must be fast by catalog flag only")
+	}
+	catalogElig, ok := cat.ModelEligibility("flagged-variant")
+	if !ok || !catalogElig.Fast {
+		t.Fatalf("catalog eligibility = %+v ok=%v, want Fast", catalogElig, ok)
+	}
+
+	lookupEntries := []routing.HarnessEntry{{
+		Name:      "fiz",
+		Available: true,
+		Providers: []routing.ProviderEntry{{
+			Name:          "xai",
+			DefaultModel:  "flagged-variant",
+			DiscoveredIDs: []string{"flagged-variant", "plain-model", "pin-only-model"},
+		}},
+	}}
+	lookup := RoutingModelEligibility(lookupEntries, cat)
+	if lookup == nil {
+		t.Fatal("RoutingModelEligibility returned nil")
+	}
+	flagged, ok := lookup("flagged-variant")
+	if !ok || !flagged.Fast {
+		t.Fatalf("lookup(flagged-variant) = %+v ok=%v, want Fast", flagged, ok)
+	}
+	plain, ok := lookup("plain-model")
+	if !ok || plain.Fast {
+		t.Fatalf("lookup(plain-model) = %+v ok=%v, want not Fast", plain, ok)
+	}
+	if reason, fr := routing.CheckPowerEligibility(lookup, "flagged-variant", routing.Request{Provider: "xai"}); reason == "" || fr != routing.FilterReasonExactPinOnly {
+		t.Fatalf("provider pin of catalog-fast model = (%q, %q)", reason, fr)
+	}
+	if reason, fr := routing.CheckPowerEligibility(lookup, "flagged-variant", routing.Request{Model: "flagged-variant"}); reason != "" || fr != routing.FilterReasonEligible {
+		t.Fatalf("exact pin of catalog-fast model = (%q, %q)", reason, fr)
+	}
+	if reason, fr := routing.CheckPowerEligibility(lookup, "pin-only-model", routing.Request{Provider: "xai"}); reason != "" || fr != routing.FilterReasonEligible {
+		t.Fatalf("provider pin of non-fast exact-pin-only model = (%q, %q)", reason, fr)
+	}
+
+	resolveEntries := []routing.HarnessEntry{{
+		Name:                "fiz",
+		Surface:             "embedded-openai",
+		CostClass:           "expensive",
+		AutoRoutingEligible: true,
+		Available:           true,
+		ExactPinSupport:     true,
+		SupportsTools:       true,
+		Providers: []routing.ProviderEntry{{
+			Name:          "xai",
+			Billing:       modelcatalog.BillingModelPerToken,
+			DefaultModel:  "flagged-variant",
+			SupportsTools: true,
+		}},
+	}}
+	dec, err := routing.Resolve(routing.Request{Provider: "xai"}, routing.Inputs{
+		Harnesses:        resolveEntries,
+		ModelEligibility: lookup,
+	})
+	if err == nil {
+		t.Fatalf("provider-only pin selected %#v", dec)
+	}
+	if len(dec.Candidates) == 0 || dec.Candidates[0].FilterReason != routing.FilterReasonExactPinOnly {
+		t.Fatalf("candidates = %#v", dec.Candidates)
+	}
+}
+
 func loadRoutingInputsTestCatalog(t *testing.T) *modelcatalog.Catalog {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "models.yaml")

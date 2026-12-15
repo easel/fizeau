@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/discoverycache"
-	"github.com/easel/fizeau/internal/harnesses"
+
 	"github.com/easel/fizeau/internal/modelref"
-	openaiadapter "github.com/easel/fizeau/internal/provider/openai"
-	"github.com/easel/fizeau/internal/provider/utilization"
+
+	endpointmodel "github.com/easel/fizeau/internal/endpoint"
 )
 
 const (
@@ -150,7 +150,7 @@ func discoverOpenAICompatibleEndpoint(ctx context.Context, providerName, provide
 	refresher := func(refreshCtx context.Context) ([]byte, error) {
 		requestCtx, cancel := discoveryRequestContext(ctx, refreshCtx, opts.Refresh)
 		defer cancel()
-		ids, err := openaiadapter.DiscoverModels(requestCtx, strings.TrimRight(endpoint.BaseURL, "/"), apiKey)
+		ids, err := opts.Discovery.Models(requestCtx, strings.TrimRight(endpoint.BaseURL, "/"), apiKey)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +218,7 @@ func fetchPropsDiscoveryPayload(ctx context.Context, baseURL string) ([]byte, er
 	if strings.TrimSpace(baseURL) == "" {
 		return nil, fmt.Errorf("props discovery: base_url is required")
 	}
-	endpoint := utilization.ServerRoot(baseURL) + "/props"
+	endpoint := endpointmodel.ServerRoot(baseURL) + "/props"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("props discovery: build request: %w", err)
@@ -463,7 +463,7 @@ func discoverHarnessProvider(providerName, providerType string, cache *discovery
 		RefreshDeadline: discoveryRefreshDeadlinePTY,
 	}
 	if cache == nil {
-		snapshot, err := harnesses.CachedModelDiscoverySnapshot(providerType, harnesses.EmbeddedDiscoverySource)
+		snapshot, err := opts.Discovery.Snapshot(providerType)
 		if err != nil {
 			return providerDiscoveryResult{Sources: map[string]SourceMeta{providerName: {Stale: true, Error: err.Error()}}}
 		}
@@ -476,7 +476,7 @@ func discoverHarnessProvider(providerName, providerType string, cache *discovery
 		})
 	}
 	refresher := func(context.Context) ([]byte, error) {
-		snapshot, err := harnesses.CachedModelDiscoverySnapshot(providerType, harnesses.EmbeddedDiscoverySource)
+		snapshot, err := opts.Discovery.Snapshot(providerType)
 		if err != nil {
 			return nil, err
 		}
@@ -503,7 +503,7 @@ func discoverHarnessProvider(providerName, providerType string, cache *discovery
 	if len(result.Models) > 0 {
 		return result
 	}
-	snapshot, err := harnesses.CachedModelDiscoverySnapshot(providerType, harnesses.EmbeddedDiscoverySource)
+	snapshot, err := opts.Discovery.Snapshot(providerType)
 	if err != nil {
 		if result.Sources == nil {
 			result.Sources = map[string]SourceMeta{}

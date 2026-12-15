@@ -20,13 +20,14 @@ import (
 // A unique match returns the resolved concrete model ID. Multiple matches
 // return ErrModelConstraintAmbiguous. No matches return
 // ErrModelConstraintNoMatch with nearby candidate evidence.
-func (s *service) resolveModelConstraint(reqHarness, reqProvider, reqModel string, in routing.Inputs, cat *modelcatalog.Catalog) (string, []RouteCandidate, error) {
+func (s *service) resolveModelConstraint(reqHarness, reqProvider, reqModel string, reqProvenance modelcatalog.ModelProvenance, in routing.Inputs, cat *modelcatalog.Catalog) (string, modelcatalog.ModelProvenance, []RouteCandidate, error) {
 	result, err := serviceimpl.ResolveModelConstraint(serviceimpl.ModelConstraintRequest{
-		Harness:  reqHarness,
-		Provider: reqProvider,
-		Model:    reqModel,
+		Harness:    reqHarness,
+		Provider:   reqProvider,
+		Model:      reqModel,
+		Provenance: reqProvenance,
 	}, in, cat)
-	return result.Model, modelCandidatesToRouteCandidates(result.Candidates), adaptModelConstraintError(err)
+	return result.Model, result.Provenance, modelCandidatesToRouteCandidates(result.Candidates), adaptModelConstraintError(err)
 }
 
 func adaptModelConstraintError(err error) error {

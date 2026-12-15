@@ -9,7 +9,7 @@ description: "How fiz picks a (harness, provider, model) per call, fails over, a
 
 A single `fiz run` request usually under-specifies the route. The caller
 asks for a *policy* (cheap / default / smart / air-gapped) or pins one
-axis (`--model`, `--provider`, `--harness`) and expects the runtime to
+axis (`--model` or `--provider`) and expects the runtime to
 fill in the rest, skip providers that just timed out, exclude providers
 that are quota-exhausted, and reuse a previously-good choice when a
 correlation key is present. That's auto-routing: the engine that

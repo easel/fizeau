@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
+	"github.com/easel/fizeau/internal/providermodel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,10 +43,10 @@ func TestAssembleRefreshBackgroundReturnsStaleRowsBeforeRevalidate(t *testing.T)
 	past := time.Now().Add(-2 * time.Hour)
 	require.NoError(t, os.Chtimes(stalePath, past, past))
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"studio": {
 			Type: "lmstudio",
-			Endpoints: []config.ProviderEndpoint{{
+			Endpoints: []providermodel.ProviderEndpoint{{
 				Name:    "alpha",
 				BaseURL: server.URL + "/v1",
 			}},
@@ -56,7 +56,7 @@ func TestAssembleRefreshBackgroundReturnsStaleRowsBeforeRevalidate(t *testing.T)
 	cat := loadTestCatalog(t)
 
 	start := time.Now()
-	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	snapshot, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "stale-model", snapshot.Models[0].ID)
@@ -72,7 +72,7 @@ func TestAssembleRefreshBackgroundReturnsStaleRowsBeforeRevalidate(t *testing.T)
 
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 		require.NoError(t, err)
 		if len(fresh.Models) == 1 && fresh.Models[0].ID == "fresh-model" {
 			return
@@ -113,10 +113,10 @@ func TestAssembleRefreshBackgroundSurvivesCanceledCallerContext(t *testing.T) {
 	past := time.Now().Add(-2 * time.Hour)
 	require.NoError(t, os.Chtimes(stalePath, past, past))
 
-	cfg := &config.Config{Providers: map[string]config.ProviderConfig{
+	cfg := &Config{Providers: map[string]providermodel.ProviderConfig{
 		"studio": {
 			Type: "lmstudio",
-			Endpoints: []config.ProviderEndpoint{{
+			Endpoints: []providermodel.ProviderEndpoint{{
 				Name:    "alpha",
 				BaseURL: server.URL + "/v1",
 			}},
@@ -127,7 +127,7 @@ func TestAssembleRefreshBackgroundSurvivesCanceledCallerContext(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	snapshot, err := AssembleWithOptions(ctx, cfg, cat, cache, AssembleOptions{Refresh: RefreshBackground})
+	snapshot, err := AssembleWithOptions(ctx, cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshBackground})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Models, 1)
 	require.Equal(t, "stale-model", snapshot.Models[0].ID)
@@ -141,7 +141,7 @@ func TestAssembleRefreshBackgroundSurvivesCanceledCallerContext(t *testing.T) {
 
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Refresh: RefreshNone})
+		fresh, err := AssembleWithOptions(context.Background(), cfg, cat, cache, AssembleOptions{Discovery: testDiscovery, Refresh: RefreshNone})
 		require.NoError(t, err)
 		if len(fresh.Models) == 1 && fresh.Models[0].ID == "fresh-model" {
 			return

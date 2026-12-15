@@ -100,6 +100,9 @@ type ModelEligibility struct {
 	Power        int
 	ExactPinOnly bool
 	AutoRoutable bool
+	// Fast is the catalog fast flag. It marks a Fast variant even when the
+	// model id has no "fast" token.
+	Fast bool
 }
 
 // Metadata returns the loaded manifest metadata for inspection surfaces.
@@ -511,6 +514,7 @@ func (c *Catalog) ModelEligibility(id string) (ModelEligibility, bool) {
 		Power:        entry.Power,
 		ExactPinOnly: entry.ExactPinOnly,
 		AutoRoutable: entry.AutoRoutable(),
+		Fast:         entry.Fast,
 	}, true
 }
 

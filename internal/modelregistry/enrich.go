@@ -3,11 +3,11 @@ package modelregistry
 import (
 	"strings"
 
-	"github.com/easel/fizeau/internal/config"
 	"github.com/easel/fizeau/internal/discoverycache"
 	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/modeleligibility"
-	"github.com/easel/fizeau/internal/runtimesignals"
+	"github.com/easel/fizeau/internal/providermodel"
+	"github.com/easel/fizeau/internal/runtimeevidence"
 )
 
 const (
@@ -64,7 +64,7 @@ func attachRuntimeSignals(model KnownModel, cache *discoverycache.Cache) KnownMo
 	if cache == nil {
 		return model
 	}
-	sig, ok := runtimesignals.ReadCached(cache, model.Provider)
+	sig, ok := runtimeevidence.ReadCached(cache, model.Provider)
 	if !ok || sig == nil {
 		return model
 	}
@@ -79,7 +79,7 @@ func attachRuntimeSignals(model KnownModel, cache *discoverycache.Cache) KnownMo
 	return model
 }
 
-func effectiveProviderIncludeByDefault(providerName string, pc config.ProviderConfig, cat *modelcatalog.Catalog) bool {
+func effectiveProviderIncludeByDefault(providerName string, pc providermodel.ProviderConfig, cat *modelcatalog.Catalog) bool {
 	if pc.IncludeByDefault != nil {
 		return *pc.IncludeByDefault
 	}
@@ -110,7 +110,7 @@ func effectiveProviderIncludeByDefault(providerName string, pc config.ProviderCo
 	return billing == modelcatalog.BillingModelFixed || billing == modelcatalog.BillingModelSubscription
 }
 
-func effectiveProviderBilling(providerName string, pc config.ProviderConfig, cat *modelcatalog.Catalog) modelcatalog.BillingModel {
+func effectiveProviderBilling(providerName string, pc providermodel.ProviderConfig, cat *modelcatalog.Catalog) modelcatalog.BillingModel {
 	if billing := modelcatalog.BillingModel(strings.TrimSpace(pc.Billing)); billing != modelcatalog.BillingModelUnknown {
 		return billing
 	}
@@ -138,16 +138,16 @@ func providerStatus(cache *discoverycache.Cache, providerName string) ModelStatu
 	if cache == nil {
 		return StatusAvailable
 	}
-	sig, ok := runtimesignals.ReadCached(cache, providerName)
+	sig, ok := runtimeevidence.ReadCached(cache, providerName)
 	if !ok || sig == nil {
 		return StatusAvailable
 	}
 	switch sig.Status {
-	case runtimesignals.StatusAvailable, runtimesignals.StatusDegraded:
+	case runtimeevidence.StatusAvailable, runtimeevidence.StatusDegraded:
 		return StatusAvailable
-	case runtimesignals.StatusExhausted:
+	case runtimeevidence.StatusExhausted:
 		return StatusRateLimited
-	case runtimesignals.StatusUnknown:
+	case runtimeevidence.StatusUnknown:
 		return StatusUnknown
 	default:
 		return StatusUnknown

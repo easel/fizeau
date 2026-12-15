@@ -292,6 +292,9 @@ func (s *service) validateEngineResolvedExecuteDecision(req ServiceExecuteReques
 		return err
 	}
 	decision.Harness = canonical
+	if normalizedModel != "" && !strings.EqualFold(normalizedModel, decision.Model) {
+		decision.ModelProvenance = modelcatalog.ModelProvenanceAlias
+	}
 	decision.Model = normalizedModel
 	if decision.Endpoint == "" {
 		_, endpoint, _ := splitEndpointProviderRef(decision.Provider)

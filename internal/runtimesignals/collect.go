@@ -9,26 +9,14 @@ import (
 	"time"
 
 	"github.com/easel/fizeau/internal/discoverycache"
-	"github.com/easel/fizeau/internal/harnesses"
-	"github.com/easel/fizeau/internal/harnesses/builtin"
 	"github.com/easel/fizeau/internal/provider/quotaheaders"
+	"github.com/easel/fizeau/internal/runtimeevidence"
 )
 
 const (
-	// RuntimeTTL is the default cache TTL for runtime signals (ADR-012 §2).
-	RuntimeTTL = 5 * time.Minute
-	// RuntimeRefreshDeadline bounds how long a runtime signal refresh may take.
-	RuntimeRefreshDeadline = 5 * time.Second
-
 	defaultWindowSize = 100
 	aliveCheckTimeout = 3 * time.Second
 )
-
-var harnessByName = defaultHarnessByName
-
-func defaultHarnessByName(name string) harnesses.Harness {
-	return builtin.New(name)
-}
 
 // Store is the per-process in-memory state for runtime signal collection.
 // It holds per-provider latency windows and the most recently observed
@@ -123,12 +111,6 @@ func (s *Store) Collect(ctx context.Context, providerName string, cfg CollectInp
 	providerType := cfg.Type
 
 	switch providerType {
-	case "claude":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
-	case "codex":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
-	case "gemini":
-		collectQuotaHarnessSignal(ctx, now, providerType, &sig)
 	case "ds4", "llama-server", "omlx", "lmstudio", "lucebox", "vllm", "rapid-mlx", "ollama":
 		collectLocalSignal(ctx, cfg.BaseURL, &sig)
 	default:
@@ -138,15 +120,8 @@ func (s *Store) Collect(ctx context.Context, providerName string, cfg CollectInp
 	return sig, nil
 }
 
-// CacheSource returns the discoverycache.Source descriptor for a provider's
-// runtime signal. The file path resolves to runtime/<provider>.json.
 func CacheSource(providerName string) discoverycache.Source {
-	return discoverycache.Source{
-		Tier:            "runtime",
-		Name:            providerName,
-		TTL:             RuntimeTTL,
-		RefreshDeadline: RuntimeRefreshDeadline,
-	}
+	return runtimeevidence.CacheSource(providerName)
 }
 
 // Write serializes sig and stores it in M1's runtime cache tier. The cache
@@ -162,42 +137,11 @@ func Write(cache *discoverycache.Cache, sig Signal) error {
 	})
 }
 
-// ReadCached reads a Signal from M1's runtime cache for providerName.
-// Returns (nil, false) when the entry is absent or cannot be decoded.
 func ReadCached(cache *discoverycache.Cache, providerName string) (*Signal, bool) {
-	src := CacheSource(providerName)
-	result, err := cache.Read(src)
-	if err != nil || result.Data == nil {
-		return nil, false
-	}
-	var sig Signal
-	if err := json.Unmarshal(result.Data, &sig); err != nil {
-		return nil, false
-	}
-	return &sig, true
+	return runtimeevidence.ReadCached(cache, providerName)
 }
 
 // ---- per-provider-type collectors -------------------------------------------
-
-func collectQuotaHarnessSignal(ctx context.Context, now time.Time, harnessName string, sig *Signal) {
-	h := harnessByName(harnessName)
-	qh, ok := h.(harnesses.QuotaHarness)
-	if !ok {
-		return
-	}
-	status, err := qh.QuotaStatus(ctx, now)
-	if err != nil {
-		return
-	}
-	switch status.State {
-	case harnesses.QuotaOK:
-		sig.Status = StatusAvailable
-	case harnesses.QuotaBlocked:
-		sig.Status = StatusExhausted
-		zero := 0
-		sig.QuotaRemaining = &zero
-	}
-}
 
 // collectHeaderSignal reads the most recently recorded rate-limit header signal
 // for the provider and populates sig accordingly.

@@ -2,6 +2,7 @@ package routing
 
 import (
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strings"
@@ -19,6 +20,7 @@ import (
 type Request struct {
 	Policy             string // "cheap" | "default" | "smart" | "air-gapped"
 	Model              string // exact concrete model pin
+	ModelProvenance    modelcatalog.ModelProvenance
 	Provider           string // exact provider pin; constrains routing to one provider identity
 	Harness            string // hard preference; constrains routing to one harness
 	Reasoning          string // public reasoning scalar
@@ -74,12 +76,9 @@ const (
 // outrank a genuinely better-scoring candidate on a different surface.
 const SurfacePreferenceBias = 0.5
 
-// DefaultSurfacePreference returns the built-in surface→harness preference:
-// the shared "claude" surface defaults to the claude-tui (interactive TUI,
-// bypassPermissions) harness over claude (--print). Callers gate this behind a
-// config flag by passing an explicit (possibly empty, non-nil) map in Inputs.
+// DefaultSurfacePreference returns the default routing surface overrides.
 func DefaultSurfacePreference() map[string]string {
-	return map[string]string{"claude": "claude-tui"}
+	return map[string]string{}
 }
 
 // resolveSurfacePreference returns the effective surface→harness preference for
@@ -248,13 +247,14 @@ const (
 // Decision is the routing engine's output: the picked candidate plus the
 // full ranked list (including rejected ones with rejection reasons).
 type Decision struct {
-	Harness        string
-	Provider       string
-	Endpoint       string
-	ServerInstance string
-	Model          string
-	Reason         string
-	Candidates     []Candidate
+	Harness         string
+	Provider        string
+	Endpoint        string
+	ServerInstance  string
+	Model           string
+	ModelProvenance modelcatalog.ModelProvenance
+	Reason          string
+	Candidates      []Candidate
 }
 
 // Candidate is one ranked routing option.
@@ -693,6 +693,10 @@ type ModelEligibility struct {
 	Power        int
 	ExactPinOnly bool
 	AutoRoutable bool
+	// Fast is the catalog fast flag. IsFastModel still detects a Fast SKU by
+	// name. Either signal rejects automatic selection unless the request is
+	// an explicit exact pin of that model.
+	Fast bool
 }
 
 // candidateInternal carries the engine's intermediate state per (harness, provider, model).
@@ -883,14 +887,24 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 
 	for i := range out {
 		if out[i].Eligible {
+			decProv := decisionModelProvenance(req, out[i])
+			if IsFastModel(out[i].Model) && decProv == modelcatalog.ModelProvenanceExplicitUserPin {
+				slog.Warn("routing selected fast variant via explicit exact pin",
+					"model", out[i].Model,
+					"harness", out[i].Harness,
+					"provider", out[i].Provider,
+					"pinned_model", req.Model,
+				)
+			}
 			return &Decision{
-				Harness:        out[i].Harness,
-				Provider:       out[i].Provider,
-				Endpoint:       out[i].Endpoint,
-				ServerInstance: out[i].ServerInstance,
-				Model:          out[i].Model,
-				Reason:         fmt.Sprintf("policy=%s; score=%.1f", req.Policy, out[i].Score),
-				Candidates:     out,
+				Harness:         out[i].Harness,
+				Provider:        out[i].Provider,
+				Endpoint:        out[i].Endpoint,
+				ServerInstance:  out[i].ServerInstance,
+				Model:           out[i].Model,
+				ModelProvenance: decProv,
+				Reason:          fmt.Sprintf("policy=%s; score=%.1f", req.Policy, out[i].Score),
+				Candidates:      out,
 			}, nil
 		}
 	}
@@ -924,6 +938,22 @@ func Resolve(req Request, in Inputs) (*Decision, error) {
 	}
 
 	return &Decision{Candidates: out}, noViableCandidateError(req, len(out))
+}
+
+func decisionModelProvenance(req Request, selected Candidate) modelcatalog.ModelProvenance {
+	if selected.Model == "" {
+		return ""
+	}
+	if req.Model != "" {
+		if canonicalizeModelKey(req.Model) == canonicalizeModelKey(selected.Model) {
+			return modelcatalog.NormalizeRequestedProvenance(req.Model, req.ModelProvenance)
+		}
+		return modelcatalog.ModelProvenanceFuzzy
+	}
+	if req.Policy == "" && req.MinPower == 0 && req.MaxPower == 0 {
+		return modelcatalog.ModelProvenanceConfigDefault
+	}
+	return modelcatalog.ModelProvenanceRouted
 }
 
 func hasAnyEligible(ranked []rankedCandidate) bool {
@@ -1522,6 +1552,10 @@ func buildHarnessCandidates(h HarnessEntry, req Request, in Inputs) []rankedCand
 					eligible = false
 					candidateReason = "model not in harness allow-list"
 					filterReason = FilterReasonScoredBelowTop
+				} else if IsFastModel(model) && !isExplicitFastPinForRequest(req, model) {
+					eligible = false
+					candidateReason = fmt.Sprintf("model %q is a fast variant and requires an explicit exact pin", model)
+					filterReason = FilterReasonExactPinOnly
 				} else if g, fr := CheckPowerEligibility(in.ModelEligibility, powerModel, gateReq); g != "" {
 					eligible = false
 					candidateReason = g

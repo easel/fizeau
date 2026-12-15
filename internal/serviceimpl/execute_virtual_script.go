@@ -8,17 +8,19 @@ import (
 
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/harnesses"
+	"github.com/easel/fizeau/internal/modelcatalog"
 	virtualprovider "github.com/easel/fizeau/internal/provider/virtual"
 )
 
 // ExecuteRunnerDecision is the API-neutral routing data needed by internal
 // virtual/script runner implementations.
 type ExecuteRunnerDecision struct {
-	Harness        string
-	Provider       string
-	Endpoint       string
-	ServerInstance string
-	Model          string
+	Harness         string
+	Provider        string
+	Endpoint        string
+	ServerInstance  string
+	Model           string
+	ModelProvenance modelcatalog.ModelProvenance
 }
 
 // ExecuteRunnerRequest is the API-neutral request data needed by internal

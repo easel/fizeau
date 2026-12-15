@@ -11,6 +11,11 @@ ddx:
 ---
 # Architecture — Fizeau
 
+## Current native execution architecture
+
+Fizeau evaluates catalog and routing inputs without importing execution adapters. Native providers and the core tool loop produce service-owned events and session logs. The service composes these layers and the `fiz` CLI consumes the service. Subprocess adapters and PTY capture described in the historical design were removed. Native benchmarks use the same execution entry point, and ATIF scoring consumes offline trajectories.
+
+
 ## System Context
 
 Fizeau is a library-first Go execution service. Embedders construct the root

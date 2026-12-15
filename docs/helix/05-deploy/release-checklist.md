@@ -21,6 +21,19 @@ ddx:
 ---
 # Release Checklist — Fizeau
 
+## Current native release gate
+
+Verify formatting, the production layer check, `go vet ./...`, and the complete
+Go test suite. Include the native Continue and PreparePortableRuntime
+contract tests. Confirm the catalog version and migration inventory in
+[Unreleased](../../../CHANGELOG.md). The historical v0.15 checklist below
+records the older release scope and its experimental exclusions.
+
+Regenerate the full verification evidence for the candidate commit using
+`scripts/verify-full.sh` under the full release environment. Remove the
+obsolete cassette-skip option from the GitHub CI workflow when workflow
+changes are authorized. The cassette freshness test itself was removed.
+
 ## Release Scope
 
 - Component: public Go module plus the thin `fiz` proof CLI.

@@ -481,8 +481,9 @@ func claudeSurfacePairInputs() Inputs {
 		}
 	}
 	return Inputs{
-		Harnesses: []HarnessEntry{mk("claude"), mk("claude-tui")},
-		Now:       time.Date(2026, 4, 18, 0, 0, 0, 0, time.UTC),
+		Harnesses:         []HarnessEntry{mk("claude"), mk("claude-tui")},
+		SurfacePreference: map[string]string{"claude": "claude-tui"},
+		Now:               time.Date(2026, 4, 18, 0, 0, 0, 0, time.UTC),
 	}
 }
 
@@ -491,7 +492,7 @@ func claudeSurfacePairInputs() Inputs {
 // over claude(--print). Without the surface preference, the alphabetical
 // tie-break (claude < claude-tui) would pick the --print runner.
 func TestClaudeTuiIsDefaultForClaudeSurface(t *testing.T) {
-	in := claudeSurfacePairInputs() // nil SurfacePreference → DefaultSurfacePreference()
+	in := claudeSurfacePairInputs()
 
 	dec, err := Resolve(Request{Policy: "default"}, in)
 	if err != nil {
@@ -575,8 +576,9 @@ func TestClaudeTuiResolvesDefaultTierModel(t *testing.T) {
 		}
 	}
 	in := Inputs{
-		Harnesses: []HarnessEntry{mk("claude"), mk("claude-tui")},
-		Now:       time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC),
+		Harnesses:         []HarnessEntry{mk("claude"), mk("claude-tui")},
+		SurfacePreference: map[string]string{"claude": "claude-tui"},
+		Now:               time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC),
 	}
 
 	// Unpinned default-policy request (the mandatory effective-default path).
@@ -626,12 +628,9 @@ func TestSurfacePreferenceDisabledFallsBackToAlphabetical(t *testing.T) {
 	}
 }
 
-// TestDefaultSurfacePreferenceConstant pins the built-in default mapping so a
-// silent change to the claude→claude-tui default is caught.
-func TestDefaultSurfacePreferenceConstant(t *testing.T) {
-	pref := DefaultSurfacePreference()
-	if got := pref["claude"]; got != "claude-tui" {
-		t.Errorf("DefaultSurfacePreference()[claude] = %q, want claude-tui", got)
+func TestDefaultSurfacePreferenceIsEmpty(t *testing.T) {
+	if got := DefaultSurfacePreference(); len(got) != 0 {
+		t.Fatalf("expected no default surface preference, got %v", got)
 	}
 }
 

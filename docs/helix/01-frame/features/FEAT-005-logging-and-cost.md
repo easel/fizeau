@@ -15,6 +15,11 @@ ddx:
 ---
 # Feature Specification: FEAT-005 — Logging, Replay, and Cost Tracking
 
+## Native timing attribution
+
+Native chat spans keep the documented `ddx.timing.*` attributes for consumers. Availability and source describe measured phases, and unavailable windows omit numeric values.
+
+
 **Feature ID**: FEAT-005
 **Status**: Approved
 **Priority**: P0
