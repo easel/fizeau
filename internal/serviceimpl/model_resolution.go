@@ -69,8 +69,9 @@ func ResolveModelConstraint(req ModelConstraintRequest, in routing.Inputs, cat *
 		return ModelConstraintResult{}, nil
 	}
 
+	isFast := fastModelMatcher(cat)
 	concreteCandidates := collectConcreteModelCandidates(req.Harness, req.Provider, req.Model, in, cat)
-	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, concreteCandidates); err != nil {
+	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, concreteCandidates, isFast); err != nil {
 		return ModelConstraintResult{Candidates: cloneModelCandidates(concreteCandidates)}, err
 	} else if resolved != "" {
 		return ModelConstraintResult{Model: resolved, Provenance: prov}, nil
@@ -78,7 +79,7 @@ func ResolveModelConstraint(req ModelConstraintRequest, in routing.Inputs, cat *
 
 	defaultCandidates := collectDefaultModelCandidates(req.Harness, req.Provider, in)
 	evidence := append(cloneModelCandidates(concreteCandidates), defaultCandidates...)
-	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, defaultCandidates); err != nil {
+	if resolved, prov, err := resolveSingleModelMatch(req.Model, req.Provenance, defaultCandidates, isFast); err != nil {
 		return ModelConstraintResult{Candidates: evidence}, err
 	} else if resolved != "" {
 		return ModelConstraintResult{Model: resolved, Provenance: prov}, nil
@@ -193,7 +194,14 @@ func collectDefaultModelCandidates(reqHarness, reqProvider string, in routing.In
 	return out
 }
 
-func resolveSingleModelMatch(reqModel string, reqProv modelcatalog.ModelProvenance, candidates []string) (string, modelcatalog.ModelProvenance, error) {
+func fastModelMatcher(cat *modelcatalog.Catalog) func(string) bool {
+	if cat == nil {
+		return modelcatalog.IsFastModel
+	}
+	return cat.IsFastModel
+}
+
+func resolveSingleModelMatch(reqModel string, reqProv modelcatalog.ModelProvenance, candidates []string, isFast func(string) bool) (string, modelcatalog.ModelProvenance, error) {
 	// A provider-qualified model ID is an identity, not a fuzzy alias. In
 	// particular, modelmatch.CanonicalKey intentionally removes the namespace
 	// before performing its compatibility matching. Without this exact pass,
@@ -203,19 +211,21 @@ func resolveSingleModelMatch(reqModel string, reqProv modelcatalog.ModelProvenan
 		return exact, modelcatalog.NormalizeRequestedProvenance(reqModel, reqProv), nil
 	}
 
-	matches := modelmatch.Match(reqModel, candidates)
-	switch len(matches) {
-	case 0:
-		return "", "", nil
-	case 1:
-		return matches[0], modelcatalog.ModelProvenanceFuzzy, nil
-	default:
+	id, exact, ambiguous := modelmatch.ClassifyMatch(reqModel, candidates, isFast)
+	if len(ambiguous) > 0 {
 		return "", "", &ModelConstraintError{
 			Kind:       ModelConstraintErrorAmbiguous,
 			Model:      reqModel,
-			Candidates: cloneModelCandidates(matches),
+			Candidates: cloneModelCandidates(ambiguous),
 		}
 	}
+	if id == "" {
+		return "", "", nil
+	}
+	if exact {
+		return id, modelcatalog.NormalizeRequestedProvenance(reqModel, reqProv), nil
+	}
+	return id, modelcatalog.ModelProvenanceFuzzy, nil
 }
 
 // exactModelIdentityMatch returns the unique candidate whose complete model

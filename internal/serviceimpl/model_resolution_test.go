@@ -2,9 +2,12 @@ package serviceimpl
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/routing"
 )
 
@@ -224,6 +227,129 @@ func TestResolveModelConstraintProjectsSubscriptionTUIPickerEvidence(t *testing.
 	if !errors.As(err, &constraintErr) || constraintErr.Kind != ModelConstraintErrorNoMatch {
 		t.Fatalf("omitted picker model error = %T %v, want no-match", err, err)
 	}
+}
+
+func TestResolveModelConstraintKeepsFastVariantsOutOfFuzzyResolution(t *testing.T) {
+	t.Run("standard pin prefers the non-fast sibling", func(t *testing.T) {
+		inputs := modelResolutionInputs("x-ai/grok-4.5", "x-ai/grok-4.5-fast")
+		result, err := ResolveModelConstraint(ModelConstraintRequest{
+			Model:      "grok-4.5",
+			Provenance: modelcatalog.ModelProvenanceExplicitUserPin,
+		}, inputs, nil)
+		if err != nil {
+			t.Fatalf("ResolveModelConstraint: %v", err)
+		}
+		if result.Model != "x-ai/grok-4.5" {
+			t.Fatalf("model = %q, want the standard discovery id", result.Model)
+		}
+		if result.Provenance != modelcatalog.ModelProvenanceExplicitUserPin {
+			t.Fatalf("provenance = %q, want explicit user pin", result.Provenance)
+		}
+	})
+
+	t.Run("standard name does not substitute a fast-only discovery id", func(t *testing.T) {
+		inputs := modelResolutionInputs("x-ai/grok-4.5-fast")
+		result, err := ResolveModelConstraint(ModelConstraintRequest{Model: "grok-4.5"}, inputs, nil)
+		var constraintErr *ModelConstraintError
+		if !errors.As(err, &constraintErr) || constraintErr.Kind != ModelConstraintErrorNoMatch {
+			t.Fatalf("error = %T %v, want no-match", err, err)
+		}
+		if result.Model != "" {
+			t.Fatalf("model = %q, want no resolved model", result.Model)
+		}
+	})
+
+	t.Run("exact fast pin keeps explicit provenance through a vendor prefix", func(t *testing.T) {
+		inputs := modelResolutionInputs("x-ai/grok-4.5-fast")
+		result, err := ResolveModelConstraint(ModelConstraintRequest{
+			Model:      "grok-4.5-fast",
+			Provenance: modelcatalog.ModelProvenanceExplicitUserPin,
+		}, inputs, nil)
+		if err != nil {
+			t.Fatalf("ResolveModelConstraint: %v", err)
+		}
+		if result.Model != "x-ai/grok-4.5-fast" {
+			t.Fatalf("model = %q, want the pinned fast id", result.Model)
+		}
+		if result.Provenance != modelcatalog.ModelProvenanceExplicitUserPin {
+			t.Fatalf("provenance = %q, want explicit user pin", result.Provenance)
+		}
+	})
+}
+
+func TestResolveModelConstraintExcludesCatalogFastFlagFromFuzzyMatch(t *testing.T) {
+	cat := loadFastFlagCatalog(t)
+	inputs := modelResolutionInputs("prefix/acme-1", "acme-1-turbo")
+
+	result, err := ResolveModelConstraint(ModelConstraintRequest{
+		Model:      "acme-1",
+		Provenance: modelcatalog.ModelProvenanceExplicitUserPin,
+	}, inputs, cat)
+	if err != nil {
+		t.Fatalf("ResolveModelConstraint: %v", err)
+	}
+	if result.Model != "prefix/acme-1" {
+		t.Fatalf("model = %q, want the standard discovery id", result.Model)
+	}
+	if result.Provenance != modelcatalog.ModelProvenanceExplicitUserPin {
+		t.Fatalf("provenance = %q, want explicit user pin", result.Provenance)
+	}
+
+	onlyFast := modelResolutionInputs("acme-1-turbo")
+	result, err = ResolveModelConstraint(ModelConstraintRequest{Model: "acme-1"}, onlyFast, cat)
+	var constraintErr *ModelConstraintError
+	if !errors.As(err, &constraintErr) || constraintErr.Kind != ModelConstraintErrorNoMatch {
+		t.Fatalf("fast-only error = %T %v, want no-match", err, err)
+	}
+	if result.Model != "" {
+		t.Fatalf("model = %q, want no resolved model", result.Model)
+	}
+
+	pinned, err := ResolveModelConstraint(ModelConstraintRequest{
+		Model:      "acme-1-turbo",
+		Provenance: modelcatalog.ModelProvenanceExplicitUserPin,
+	}, modelResolutionInputs("prefix/acme-1-turbo"), cat)
+	if err != nil {
+		t.Fatalf("ResolveModelConstraint(exact fast flag): %v", err)
+	}
+	if pinned.Model != "prefix/acme-1-turbo" {
+		t.Fatalf("model = %q, want the exact flagged id", pinned.Model)
+	}
+	if pinned.Provenance != modelcatalog.ModelProvenanceExplicitUserPin {
+		t.Fatalf("provenance = %q, want explicit user pin", pinned.Provenance)
+	}
+}
+
+func loadFastFlagCatalog(t *testing.T) *modelcatalog.Catalog {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "models.yaml")
+	const manifest = `version: 5
+generated_at: 2026-12-14T00:00:00Z
+catalog_version: 2026-12-14.test
+policies:
+  default:
+    min_power: 7
+    max_power: 8
+models:
+  acme-1:
+    family: test
+    status: active
+    power: 7
+  acme-1-turbo:
+    family: test
+    status: deprecated
+    exact_pin_only: true
+    fast: true
+    power: 0
+`
+	if err := os.WriteFile(path, []byte(manifest), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	cat, err := modelcatalog.Load(modelcatalog.LoadOptions{ManifestPath: path, RequireExternal: true})
+	if err != nil {
+		t.Fatalf("load manifest: %v", err)
+	}
+	return cat
 }
 
 func modelResolutionInputs(models ...string) routing.Inputs {

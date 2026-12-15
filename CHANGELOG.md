@@ -24,6 +24,9 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 
 - Removed the retired PTY cassette freshness gate. Native provider and service
   contract tests remain in the release verification suite.
+- Fuzzy model resolution no longer treats a Fast sibling, including a
+  vendor-prefixed discovery ID, as a match for a standard model pin. An exact
+  Fast pin still resolves to that model.
 
 ## [v0.17.5] — 2026-09-21
 
