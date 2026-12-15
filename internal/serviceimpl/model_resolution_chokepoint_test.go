@@ -188,24 +188,26 @@ func TestFuzzyMatchToFastVariantRefusedAtRunNativeChokePoint(t *testing.T) {
 		Model:      "grok-4.5",
 		Provenance: modelcatalog.ModelProvenanceExplicitUserPin,
 	}, in, nil)
-	if err != nil {
-		t.Fatalf("ResolveModelConstraint unexpected error: %v", err)
+	var constraintErr *ModelConstraintError
+	if !errors.As(err, &constraintErr) || constraintErr.Kind != ModelConstraintErrorNoMatch {
+		t.Fatalf("ResolveModelConstraint error = %v, want no-match instead of grok-4.5-fast", err)
 	}
-	if constraint.Model != "grok-4.5-fast" || constraint.Provenance != modelcatalog.ModelProvenanceFuzzy {
-		t.Fatalf("constraint = (%q, %q), want (grok-4.5-fast, fuzzy)", constraint.Model, constraint.Provenance)
+	if constraint.Model != "" {
+		t.Fatalf("resolved model = %q, want empty", constraint.Model)
 	}
 
+	// A fuzzy Fast decision that bypasses resolution is still refused before Chat.
 	input := executeRouteTestInput(cat)
 	input.Request = ExecuteRouteRequest{
-		Model:           constraint.Model,
-		ModelProvenance: constraint.Provenance,
+		Model:           "grok-4.5-fast",
+		ModelProvenance: modelcatalog.ModelProvenanceFuzzy,
 	}
 	input.ResolveWithEngine = func(context.Context) (ExecuteRouteDecision, error) {
 		return ExecuteRouteDecision{
 			Harness:         "fiz",
 			Provider:        "xai",
-			Model:           constraint.Model,
-			ModelProvenance: constraint.Provenance,
+			Model:           "grok-4.5-fast",
+			ModelProvenance: modelcatalog.ModelProvenanceFuzzy,
 		}, nil
 	}
 	routeDec, failure := ResolveExecuteRoute(context.Background(), input)

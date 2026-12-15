@@ -3,6 +3,7 @@ package fizeau_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -152,14 +153,17 @@ func TestExecuteChokePointBareFizAndLibraryCaller(t *testing.T) {
 
 func TestExecuteChokePointFuzzyMatchFastRefused(t *testing.T) {
 	svc := newFastGuardTestService(t, "grok-4.5-fast")
-	res := executeAndDrainPublic(t, svc, fizeau.ServiceExecuteRequest{
+	_, err := svc.Execute(context.Background(), fizeau.ServiceExecuteRequest{
 		Prompt:   "hello",
 		Provider: "xai",
 		Model:    "grok-4.5-fas",
 	})
-	if res.FinalStatus != "failed" ||
-		(res.Cause != "route_unavailable" && !strings.Contains(res.TerminalError, "refusing fast variant model")) {
-		t.Fatalf("result = %#v, want route_unavailable or FastModelRejectedError for fuzzy match", res)
+	var noMatch *fizeau.ErrModelConstraintNoMatch
+	if !errors.As(err, &noMatch) {
+		t.Fatalf("Execute error = %v, want no-match instead of resolving grok-4.5-fast", err)
+	}
+	if noMatch.Model != "grok-4.5-fas" {
+		t.Fatalf("no-match model = %q, want the requested partial name", noMatch.Model)
 	}
 }
 
