@@ -22,14 +22,14 @@ ddx:
 
 | Date | Status | Deciders | Related | Confidence |
 |------|--------|----------|---------|------------|
-| 2026-05-14 | Accepted | Fizeau maintainers | CONTRACT-004, ADR-011, ADR-012, ADR-013 (withdrawn) | High |
+| 2026-05-14 | Superseded | Fizeau maintainers | CONTRACT-004, ADR-011, ADR-012, ADR-013 (withdrawn) | High |
 
-> **Implementation reference (2026-05-14):** The context, inventory counts,
-> and “today” statements below describe the pre-CONTRACT-004 implementation
-> that motivated this decision. They are retained as decision history, not as
-> claims about the current registry or import graph. The dated amendments after
-> the original review checklist state the active `claude-tui`, interface, and
-> lifecycle design.
+> **Implementation reference:** The context, inventory counts, and “today”
+> statements below describe the pre-CONTRACT-004 implementation that motivated
+> this decision. They are retained as decision history, not as claims about the
+> current registry or import graph. The dated amendments described a
+> `claude-tui` interface that the native-only release removed. This ADR is
+> superseded. See [the native-only migration](../../../native-only-migration.md).
 
 ## Context
 

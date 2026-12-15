@@ -37,23 +37,20 @@ showcase of that public contract, not a second product or execution engine.
                     │ typed events     │
                     └────────┬─────────┘
                              │
-              ┌──────────────┴──────────────┐
-              │                             │
-      ┌───────▼────────┐           ┌────────▼────────┐
-      │ native path    │           │ subprocess path │
-      │ routing + core │           │ harness contract│
-      │ providers/tools│           │ PTY / process   │
-      └───────┬────────┘           └────────┬────────┘
-              └──────────────┬──────────────┘
+                    ┌────────▼─────────┐
+                    │ native path      │
+                    │ routing + core   │
+                    │ providers/tools  │
+                    └────────┬─────────┘
                              │
                     ┌────────▼─────────┐
-                    │ normalized event│
-                    │ + session log   │
+                    │ normalized event │
+                    │ + session log    │
                     └──────────────────┘
 ```
 
-Fizeau owns route resolution, provider and harness dispatch, the native agent
-loop, event normalization, transcript semantics, and session-log persistence.
+Fizeau owns route resolution, native provider dispatch, the agent loop, event
+normalization, transcript semantics, and session-log persistence.
 Per ADR-017, one `Execute` call attempts one selected route. The caller owns
 semantic evaluation and any task-level retry or escalation.
 
@@ -76,16 +73,17 @@ the importable public contract and are not white-box implementation owners.
 ### Service implementation: `internal/serviceimpl`
 
 `internal/serviceimpl` performs service execution and dispatch for the root
-facade. It selects the native or subprocess path and returns service-owned
-events. It does not give callers a provider instance or harness-native stream.
+facade. It dispatches native providers and returns service-owned events. It
+does not give callers a provider instance or a harness-native stream.
 
 ### Execution and provider internals
 
 - `internal/core` owns the reusable agent loop and synchronous provider/tool
   contracts. Streaming is the opt-in `StreamingProvider` extension.
 - `internal/provider` owns native provider adapters and registries.
-- `internal/harnesses` owns subprocess adapters and the CONTRACT-004 capability
-  interfaces. Harness packages do not import one another.
+- `internal/harnesses` keeps portable-runtime and route-runner types. The
+  bundled CLI runners and PTY quota probes were removed and are not a second
+  execution path.
 - `internal/tool` owns built-in tools used by native execution.
 
 ### Service-owned state and projections
@@ -219,17 +217,17 @@ with the component that understands the task, as required by ADR-017.
 1. The root `fizeau` package is the sole public execution boundary.
 2. Concrete execution, transcript, routing-health, quota, and aggregation
    mechanics remain behind `internal/`.
-3. Fizeau owns provider/harness dispatch, event normalization, and session-log
-   persistence for both native and subprocess paths.
+3. Fizeau owns native provider dispatch, event normalization, and session-log
+   persistence.
 4. `agentcli` and `cmd/fiz` consume the public service for execution. New
    inspection behavior uses public projections; the existing non-execution
    allowlist is transitional and may only shrink without an architecture
    amendment.
 5. Provider streaming remains an optional `internal/core.StreamingProvider`
    capability; it is not added to the synchronous `Provider` interface.
-6. Harness implementations expose only the CONTRACT-004 sub-interfaces they
-   support. Service code consumes those interfaces rather than harness-specific
-   snapshot fields or helpers.
+6. CONTRACT-004 records the retired subprocess interface. Service code does
+   not dispatch the removed CLI runners or read harness-specific snapshot
+   fields.
 7. Callers own semantic retry and escalation; Fizeau reports evidence for one
    route attempt.
 8. New consumer-visible execution or status behavior is specified in

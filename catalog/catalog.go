@@ -38,6 +38,10 @@ const (
 // Default loads the embedded catalog.
 func Default() (*Catalog, error) { return modelcatalog.Default() }
 
+// EmbeddedManifest returns the embedded models.yaml bytes.
+// Callers must not modify the returned slice.
+func EmbeddedManifest() []byte { return modelcatalog.EmbeddedManifest() }
+
 // Load loads a catalog according to opts.
 func Load(opts LoadOptions) (*Catalog, error) { return modelcatalog.Load(opts) }
 

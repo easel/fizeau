@@ -17,8 +17,9 @@ ddx:
 **Owner**: Fizeau Team
 **Covered PRD Subsystem(s)**: Provider Parity
 **Covered PRD Requirements**: FR-3
-**Cross-Subsystem Rationale**: Normalizes local, cloud, and harness inference
-behind the contracts used by execution, routing, and measurement.
+**Cross-Subsystem Rationale**: Normalizes local and cloud HTTP providers
+behind the contracts used by execution, routing, and measurement. Bundled CLI
+harnesses are not a provider path.
 **User Stories**: [US-003 — Switch Provider Systems Without Changing the Embedder](../user-stories/US-003-provider-parity.md)
 
 ## Overview

@@ -17,7 +17,11 @@ ddx:
 
 | Date | Status | Deciders | Related | Confidence |
 |------|--------|----------|---------|------------|
-| 2026-04-20 | Accepted | Fizeau maintainers | `ADR-002`, `ADR-003`, `CONTRACT-003` | Medium |
+| 2026-04-20 | Superseded | Fizeau maintainers | `ADR-002`, `ADR-003`, `CONTRACT-003` | Medium |
+
+The terminal-harness build-vs-buy boundary applied to the removed PTY runners.
+This decision is superseded. See [the native-only migration](../../../native-only-migration.md).
+The text below is the historical decision.
 
 ## Context
 

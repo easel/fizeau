@@ -36,6 +36,9 @@ ddx:
 This plan defines durable execution and verification gates. The DDx bead queue
 is the sole source of truth for live scope, priority, dependencies, claims, and
 close state; this document does not copy that queue or freeze a second backlog.
+Bundled CLI runners, PTY cassette capture, and `fiz import` are retired and
+are not current build scope. See
+[the native-only migration](../../native-only-migration.md).
 
 **Governing Artifacts**:
 

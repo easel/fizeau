@@ -33,10 +33,11 @@ ddx:
 
 ## Testing Strategy
 
-**Goals**: prove the v0.15 outcomes in the
-[release-scope matrix](../01-frame/release-scope-matrix.md): embeddable public
-execution, supported provider and TUI-wrapper parity, measured/replayable
-results, a thin CLI, installable artifacts, and preserved benchmark evidence.
+**Goals**: prove native public execution, HTTP provider parity, measured and
+replayable results, a thin CLI, installable artifacts, and preserved benchmark
+evidence. TUI-wrapper parity, PTY cassettes, and the bundled CLI runners are
+outside this plan. The historical v0.15 matrix remains at
+[release-scope matrix](../01-frame/release-scope-matrix.md).
 **Quality gates**: every package test passes and every measured package meets
 its ratchet floor.
 
@@ -51,7 +52,7 @@ claims. Those require opt-in integration runs and recorded evidence.
 | Level | Coverage Target | Priority |
 |---|---|---|
 | Public contract | All changed exported behavior has an external-package or structural contract test | P0 |
-| Integration | Native and subprocess paths use service-owned events and projections | P0 |
+| Integration | Native provider paths use service-owned events and projections | P0 |
 | Unit | 100% of measured packages meet `.helix-ratchets/coverage-floor.json` | P0 |
 | E2E | Installer acceptance and self-describing benchmark evidence pass for affected releases | P0 |
 
@@ -60,7 +61,7 @@ claims. Those require opt-in integration runs and recorded evidence.
 | Type | Framework | Reason |
 |---|---|---|
 | Contract | Go `testing` with `package fizeau_test` and structural tests | Exercises the consumer boundary |
-| Integration | Go build tags, cassettes, and local test servers | Keeps default tests deterministic; live probes remain explicit |
+| Integration | Go build tags and local test servers | Keeps default tests deterministic; live probes remain explicit |
 | Unit | Go `testing`, `testify`, and focused property/fuzz tests | Matches package ownership |
 | E2E | Shell acceptance tests and benchmark evidence fixtures | Exercises released installer and reproducible comparison evidence |
 
@@ -68,9 +69,9 @@ claims. Those require opt-in integration runs and recorded evidence.
 
 | Type | Strategy |
 |---|---|
-| Fixtures | Checked-in provider/harness cassettes, session JSONL, catalog snapshots, and benchmark cells |
+| Fixtures | Checked-in session JSONL, catalog snapshots, and benchmark cells |
 | Factories | Go helpers create isolated services, providers, workspaces, and temporary homes |
-| Mocks | `internal/provider/virtual`, scripted harnesses, local HTTP servers, and fake release downloads |
+| Mocks | `internal/provider/virtual`, local HTTP servers, and fake release downloads |
 
 No default test may require a paid credential, an external provider, or a
 developer's real home-directory configuration.
