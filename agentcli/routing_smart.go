@@ -516,16 +516,22 @@ func evaluateProviderCandidate(pc agentConfig.ProviderConfig, requestedModel, co
 		}
 		match := bestModelMatch(requestedModel, configuredModel, probe.models)
 		if requestedModel != "" && match == "" {
-			if configuredModel != "" && !sameModelIntent(requestedModel, configuredModel) {
+			if configuredModel != "" && !sameModelIntent(requestedModel, configuredModel) && !modelcatalog.IsFastModel(configuredModel) {
 				return true, configuredModel, "configured (unlisted)"
 			}
 			return false, "", "requested model unavailable"
 		}
-		if match == "" {
+		if match == "" && configuredModel != "" && !modelcatalog.IsFastModel(configuredModel) {
 			match = configuredModel
 		}
-		if match == "" && len(probe.models) > 0 {
-			match = probe.models[0]
+		if match == "" {
+			for _, model := range probe.models {
+				if modelcatalog.IsFastModel(model) {
+					continue
+				}
+				match = model
+				break
+			}
 		}
 		// Normalize bare model names to the server's canonical IDs.
 		// This handles e.g. "qwen3-coder-next" → "qwen/qwen3-coder-next"
@@ -543,11 +549,13 @@ func evaluateProviderCandidate(pc agentConfig.ProviderConfig, requestedModel, co
 
 func bestModelMatch(requestedModel, configuredModel string, listed []string) string {
 	if requestedModel == "" {
-		if configuredModel != "" {
+		if configuredModel != "" && !modelcatalog.IsFastModel(configuredModel) {
 			return configuredModel
 		}
-		if len(listed) > 0 {
-			return listed[0]
+		for _, model := range listed {
+			if !modelcatalog.IsFastModel(model) {
+				return model
+			}
 		}
 		return ""
 	}
@@ -566,12 +574,34 @@ func bestModelMatch(requestedModel, configuredModel string, listed []string) str
 }
 
 func sameModelIntent(requestedModel, candidate string) bool {
+	if modelcatalog.IsFastModel(requestedModel) || modelcatalog.IsFastModel(candidate) {
+		return exactFastIdentity(requestedModel, candidate)
+	}
 	left := comparableModelName(requestedModel)
 	right := comparableModelName(candidate)
 	if left == "" || right == "" {
 		return false
 	}
 	return left == right || strings.Contains(right, left) || strings.Contains(left, right)
+}
+
+// exactFastIdentity matches a Fast id only when the request names that same
+// model. A request that already includes a vendor prefix must match the full
+// candidate. A bare request matches the vendor-stripped candidate. Date
+// suffixes and punctuation stay intact so a shorter sibling cannot match.
+func exactFastIdentity(requested, candidate string) bool {
+	req := strings.ToLower(strings.TrimSpace(requested))
+	cand := strings.ToLower(strings.TrimSpace(candidate))
+	if req == "" || cand == "" {
+		return false
+	}
+	if strings.Contains(req, "/") {
+		return req == cand
+	}
+	if slash := strings.LastIndex(cand, "/"); slash >= 0 {
+		cand = cand[slash+1:]
+	}
+	return req == cand
 }
 
 func comparableModelName(model string) string {
