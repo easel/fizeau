@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/easel/fizeau/internal/modelcatalog"
 	"github.com/easel/fizeau/internal/provider/limits"
 	"github.com/easel/fizeau/internal/sdk/openaicompat"
 )
@@ -84,13 +85,36 @@ func RankModels(candidates []string, knownModels map[string]string, pattern stri
 	return scored, nil
 }
 
-// SelectModel picks the preferred model ID from a ranked list. Returns ""
-// if the list is empty.
+// SelectModel picks the preferred model ID from a ranked list. Fast variants
+// are never auto-selected. Returns "" when the list is empty or every
+// candidate is a Fast variant or a blank ID. An explicit configured model
+// never reaches this function.
 func SelectModel(ranked []ScoredModel) string {
-	if len(ranked) == 0 {
-		return ""
+	for _, candidate := range ranked {
+		id := strings.TrimSpace(candidate.ID)
+		if id == "" || modelcatalog.IsFastModel(id) {
+			continue
+		}
+		return id
 	}
-	return ranked[0].ID
+	return ""
+}
+
+// discoveryRefusedFast reports whether ranked contains at least one model and
+// every non-blank ID is a Fast variant.
+func discoveryRefusedFast(ranked []ScoredModel) bool {
+	saw := false
+	for _, candidate := range ranked {
+		id := strings.TrimSpace(candidate.ID)
+		if id == "" {
+			continue
+		}
+		saw = true
+		if !modelcatalog.IsFastModel(id) {
+			return false
+		}
+	}
+	return saw
 }
 
 // getAndDecode performs a GET request with optional Bearer auth and extra

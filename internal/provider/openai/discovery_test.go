@@ -115,6 +115,64 @@ func TestSelectModel(t *testing.T) {
 	})
 }
 
+func TestSelectModelSkipsFastVariants(t *testing.T) {
+	ranked := []ScoredModel{
+		{ID: "grok-4.5-fast", Score: 3},
+		{ID: "x-ai/grok-4.7-fast", Score: 3},
+		{ID: "  ", Score: 1},
+		{ID: "grok-4.5", Score: 3},
+	}
+	assert.Equal(t, "grok-4.5", SelectModel(ranked))
+
+	onlyFast := []ScoredModel{
+		{ID: "grok-4.5-fast", Score: 3},
+		{ID: "composer-2.5-fast", Score: 3},
+	}
+	assert.Equal(t, "", SelectModel(onlyFast))
+}
+
+func TestSelectModelRefusesFastOnlyDiscovery(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"object": "list",
+			"data": []map[string]interface{}{
+				{"id": "grok-4.5-fast"},
+				{"id": "x-ai/grok-4.7-fast"},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	p := New(Config{
+		BaseURL:     srv.URL + "/v1",
+		KnownModels: map[string]string{"grok-4.5-fast": "grok-4.5-fast"},
+	})
+	_, err := p.resolveModel(context.Background())
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "refusing to auto-select a fast variant")
+
+	mixed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"object": "list",
+			"data": []map[string]interface{}{
+				{"id": "grok-4.5-fast"},
+				{"id": "grok-4.5"},
+			},
+		})
+	}))
+	defer mixed.Close()
+
+	picked := New(Config{
+		BaseURL:     mixed.URL + "/v1",
+		KnownModels: map[string]string{"grok-4.5-fast": "grok-4.5-fast"},
+	})
+	model, err := picked.resolveModel(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "grok-4.5", model)
+}
+
 func TestProvider_LazyModelDiscovery(t *testing.T) {
 	callCount := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

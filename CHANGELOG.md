@@ -27,6 +27,8 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 - Fuzzy model resolution no longer treats a Fast sibling, including a
   vendor-prefixed discovery ID, as a match for a standard model pin. An exact
   Fast pin still resolves to that model.
+- Provider auto-selection skips Fast variants. A model is used only when it is
+  configured explicitly.
 
 ## [v0.17.5] — 2026-09-21
 
