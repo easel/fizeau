@@ -3,10 +3,10 @@
   "tool_versions": [
     "go version go1.27.5 linux/amd64",
     "GNU Make 4.4.1",
-    "Python 3.13.18",
+    "Python 3.14.10",
     "Linux x86_64"
   ],
-  "content_hash": "d8e5d02a7a12c7c52a7d2b42ff3d695b04c6278b37bf381bc8e9e6c21c8697c4",
-  "timestamp": "2026-12-13T05:42:33Z",
-  "command": "make install-quality-tools && make build-ci vet contract004-import-lint lint-go fmt-check rename-noise-check && make gosec govulncheck && go test -count=1 -skip ^TestCassettePresenceAndFreshness$ ./... && CGO_ENABLED=1 go test -race -count=1 -skip ^TestCassettePresenceAndFreshness$ ./... && make adapter-pytest && make benchmark-workbench-smoke && bash tests/install_sh_acceptance.sh"
+  "content_hash": "eda929d1a61529d33928eff735668f0327c9c638e071399ad105601aec4a004f",
+  "timestamp": "2026-12-15T00:32:33Z",
+  "command": "make install-quality-tools && make build-ci vet contract004-import-lint lint-go fmt-check rename-noise-check && make gosec govulncheck && go test -count=1 ./... && CGO_ENABLED=1 go test -race -count=1 ./... && make adapter-pytest && make benchmark-workbench-smoke && bash tests/install_sh_acceptance.sh"
 }
