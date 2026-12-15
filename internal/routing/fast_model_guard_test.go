@@ -86,6 +86,65 @@ func TestFastModel_ProviderOnlyPinCannotSelectFast(t *testing.T) {
 	}
 }
 
+func TestFastModel_ProviderOnlyPinHonoursCatalogFastFlag(t *testing.T) {
+	const flagged = "flagged-variant"
+	if IsFastModel(flagged) {
+		t.Fatal("flagged-variant must not be a name-token Fast id")
+	}
+	lookup := func(model string) (ModelEligibility, bool) {
+		switch model {
+		case flagged:
+			return ModelEligibility{Power: 8, AutoRoutable: true, Fast: true}, true
+		case "pin-only-model":
+			return ModelEligibility{Power: 5, ExactPinOnly: true, AutoRoutable: false}, true
+		default:
+			return ModelEligibility{}, false
+		}
+	}
+	if got, fr := CheckPowerEligibility(lookup, flagged, Request{Provider: "xai"}); got == "" || fr != FilterReasonExactPinOnly {
+		t.Fatalf("CheckPowerEligibility(provider pin, catalog fast) = (%q, %q), want exact_pin_only", got, fr)
+	}
+	if got, fr := CheckPowerEligibility(lookup, flagged, Request{Model: flagged}); got != "" || fr != FilterReasonEligible {
+		t.Fatalf("CheckPowerEligibility(exact pin, catalog fast) = (%q, %q), want eligible", got, fr)
+	}
+	if got, fr := CheckPowerEligibility(lookup, "pin-only-model", Request{Provider: "xai"}); got != "" || fr != FilterReasonEligible {
+		t.Fatalf("CheckPowerEligibility(provider pin, exact-pin-only) = (%q, %q), want eligible", got, fr)
+	}
+
+	in := Inputs{
+		Harnesses: []HarnessEntry{{
+			Name:                "fiz",
+			Surface:             "embedded-openai",
+			CostClass:           "expensive",
+			AutoRoutingEligible: true,
+			Available:           true,
+			ExactPinSupport:     true,
+			SupportsTools:       true,
+			Providers: []ProviderEntry{{
+				Name:          "xai",
+				Billing:       modelcatalog.BillingModelPerToken,
+				DefaultModel:  flagged,
+				SupportsTools: true,
+			}},
+		}},
+		ModelEligibility: lookup,
+	}
+	dec, err := Resolve(Request{Provider: "xai"}, in)
+	if err == nil {
+		t.Fatalf("expected provider-only pin to reject catalog-fast default, got %#v", dec)
+	}
+	if len(dec.Candidates) == 0 || dec.Candidates[0].FilterReason != FilterReasonExactPinOnly {
+		t.Fatalf("expected exact_pin_only filter reason, got %#v", dec.Candidates)
+	}
+	pinned, err := Resolve(Request{Model: flagged, Provider: "xai"}, in)
+	if err != nil {
+		t.Fatalf("explicit exact pin of catalog-fast model: %v", err)
+	}
+	if pinned.Model != flagged {
+		t.Fatalf("Model = %q, want %s", pinned.Model, flagged)
+	}
+}
+
 func TestFastModel_BareHarnessPinCannotSelectFast(t *testing.T) {
 	lookup := func(model string) (ModelEligibility, bool) {
 		return ModelEligibility{Power: 0, ExactPinOnly: true, AutoRoutable: false}, true

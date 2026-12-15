@@ -125,6 +125,19 @@ func CheckGating(cap Capabilities, req Request) (string, FilterReason) {
 	return "", FilterReasonEligible
 }
 
+// fastVariant reports a Fast SKU by name token or by the catalog fast flag
+// carried on the eligibility lookup. A nil lookup can only see the name.
+func fastVariant(lookup func(string) (ModelEligibility, bool), model string) bool {
+	if IsFastModel(model) {
+		return true
+	}
+	if lookup == nil || strings.TrimSpace(model) == "" {
+		return false
+	}
+	eligibility, ok := lookup(model)
+	return ok && eligibility.Fast
+}
+
 // CheckPowerEligibility applies catalog-power gates for automatic model
 // selection. Explicit Model and Provider pins bypass this gate so caller-
 // chosen routes are never broadened or overridden by power policy.
@@ -140,8 +153,10 @@ func CheckGating(cap Capabilities, req Request) (string, FilterReason) {
 func CheckPowerEligibility(lookup func(string) (ModelEligibility, bool), model string, req Request) (string, FilterReason) {
 	// Fast variants are never auto-selectable — not via provider-only pins,
 	// bare harness pins, defaults, or missing catalog metadata. Only an
-	// explicit exact model pin may select a Fast variant.
-	if IsFastModel(model) {
+	// explicit exact model pin may select a Fast variant. The catalog fast
+	// flag counts even when the id has no "fast" token; a provider pin does
+	// not bypass it.
+	if fastVariant(lookup, model) {
 		if isExplicitFastPinForRequest(req, model) {
 			return "", FilterReasonEligible
 		}

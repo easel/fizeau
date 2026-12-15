@@ -425,6 +425,13 @@ models:
     exact_pin_only: true
     surfaces:
       agent.openai: provider/exact-only-model
+  flagged-variant:
+    family: alpha
+    status: active
+    power: 8
+    fast: true
+    surfaces:
+      agent.openai: provider/flagged-variant
   stale-model:
     family: alpha
     status: stale
@@ -461,6 +468,15 @@ models:
 	assert.Equal(t, 8, exactOnly.Power)
 	assert.True(t, exactOnly.ExactPinOnly)
 	assert.False(t, exactOnly.AutoRoutable)
+	assert.False(t, exactOnly.Fast)
+
+	flagged, ok := catalog.ModelEligibility("flagged-variant")
+	require.True(t, ok)
+	assert.True(t, flagged.Fast)
+	assert.False(t, IsFastModel("flagged-variant"))
+	byFlaggedSurface, ok := catalog.ModelEligibility("provider/flagged-variant")
+	require.True(t, ok)
+	assert.Equal(t, flagged, byFlaggedSurface)
 
 	stale, ok := catalog.ModelEligibility("stale-model")
 	require.True(t, ok)

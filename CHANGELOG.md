@@ -31,6 +31,9 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
   configured explicitly.
 - `renamecheck` scans the directory it was given when `GIT_DIR` points at
   another repository.
+- Provider-only routing honours a catalog `fast: true` flag even when the
+  model id has no "fast" token. An explicit exact pin of that model is still
+  allowed. Other exact-pin-only models stay reachable with a provider pin.
 
 ## [v0.17.5] — 2026-09-21
 

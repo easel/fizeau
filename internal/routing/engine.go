@@ -693,6 +693,10 @@ type ModelEligibility struct {
 	Power        int
 	ExactPinOnly bool
 	AutoRoutable bool
+	// Fast is the catalog fast flag. IsFastModel still detects a Fast SKU by
+	// name. Either signal rejects automatic selection unless the request is
+	// an explicit exact pin of that model.
+	Fast bool
 }
 
 // candidateInternal carries the engine's intermediate state per (harness, provider, model).
