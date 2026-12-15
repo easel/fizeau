@@ -5,6 +5,8 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 
 ## [Unreleased]
 
+## [v0.18.0] — 2026-12-14
+
 ### Breaking changes
 
 - Removed all bundled subprocess harnesses and PTY quota probes. Configure native
