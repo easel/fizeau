@@ -638,6 +638,202 @@ models:
     surfaces:
       agent.openai: qwen3.5-7b
     reasoning_default: 'off'
+  # Calibrated local Qwen deployments (empirical fizbench measurements,
+  # recency 2026-12-15). The catalog holds one power per model, so each entry
+  # carries the conservative lower power across its think-on/think-off variants;
+  # per-variant quality and speed live in the calibration records below.
+  qwen4-35b-a3b:
+    family: qwen
+    display_name: Qwen4 35B A3B
+    status: active
+    provider_system: openai
+    deployment_class: local_free
+    power: 6
+    power_provenance:
+      method: fizbench-calibrate/v1
+      benchmarks:
+        coding: 40.0
+        long_context: 100.0
+        reasoning: 80.0
+        tool_use: 75.0
+      recency: '2026-12-15'
+      cost_input_per_m: 0.0
+      cost_output_per_m: 0.0
+      deployment_class: local_free
+      override_reason: weak core axis guard (coding 40% < 60%) caps power at 6; partial axis coverage 4/6 core benchmark axes. Per-variant calibration measured power 7 (think-on) and 6 (think-off); the catalog holds one power per model, so the conservative lower value (6) is recorded here and per-variant evidence lives in the calibration records.
+    cost_input_per_m: 0.0
+    cost_output_per_m: 0.0
+    benchmark_as_of: '2026-12-15'
+    calibration:
+    - model_id: qwen4-35b-a3b
+      quality: 0.4
+      n_graded: 10
+      speed_tokens_per_sec: 107.92
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-15T04:57:18Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.695
+      n_graded: 28
+      speed_tokens_per_sec: 95.98
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-15T04:57:18Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 1.85
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-15T04:57:18Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.8
+      n_graded: 10
+      speed_tokens_per_sec: 229.95
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-15T04:57:18Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.75
+      n_graded: 4
+      speed_tokens_per_sec: 124.08
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-15T04:57:18Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.6
+      n_graded: 10
+      speed_tokens_per_sec: 154.08
+      suite: "fizbench/coding:think-on"
+      captured_at: '2026-12-15T04:59:12Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.855
+      n_graded: 28
+      speed_tokens_per_sec: 166.05
+      suite: "fizbench/composite:think-on"
+      captured_at: '2026-12-15T04:59:12Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 13.58
+      suite: "fizbench/long_context:think-on"
+      captured_at: '2026-12-15T04:59:12Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 0.9
+      n_graded: 10
+      speed_tokens_per_sec: 232.76
+      suite: "fizbench/reasoning:think-on"
+      captured_at: '2026-12-15T04:59:12Z'
+      method: empirical_calibration
+    - model_id: qwen4-35b-a3b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 201.71
+      suite: "fizbench/tool_use:think-on"
+      captured_at: '2026-12-15T04:59:12Z'
+      method: empirical_calibration
+    surfaces:
+      agent.openai: qwen4-35b-a3b
+    reasoning_default: 'off'
+  qwen3.5-9b:
+    family: qwen
+    display_name: Qwen3.5 9B
+    status: active
+    provider_system: openai
+    deployment_class: local_free
+    power: 6
+    power_provenance:
+      method: fizbench-calibrate/v1
+      benchmarks:
+        coding: 33.3
+        long_context: 0.0
+        reasoning: 100.0
+        tool_use: 100.0
+      recency: '2026-12-15'
+      cost_input_per_m: 0.0
+      cost_output_per_m: 0.0
+      deployment_class: local_free
+      override_reason: weak core axis guard (coding 33.33333333333333333333% < 60%) caps power at 6; partial axis coverage 4/6 core benchmark axes. Per-variant calibration measured power 7 (think-off) and 6 (think-on); the catalog holds one power per model, so the conservative lower value (6) is recorded here and per-variant evidence lives in the calibration records.
+    cost_input_per_m: 0.0
+    cost_output_per_m: 0.0
+    benchmark_as_of: '2026-12-15'
+    calibration:
+    - model_id: qwen3.5-9b
+      quality: 0.9
+      n_graded: 10
+      speed_tokens_per_sec: 41.15
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-15T05:03:50Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 0.97
+      n_graded: 25
+      speed_tokens_per_sec: 36.02
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-15T05:03:50Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 1.9
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-15T05:03:50Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 1.0
+      n_graded: 7
+      speed_tokens_per_sec: 49.04
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-15T05:03:50Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 36.77
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-15T05:03:50Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 0.333333
+      n_graded: 9
+      speed_tokens_per_sec: 49.17
+      suite: "fizbench/coding:think-on"
+      captured_at: '2026-12-15T05:17:09Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 0.65
+      n_graded: 21
+      speed_tokens_per_sec: 43.62
+      suite: "fizbench/composite:think-on"
+      captured_at: '2026-12-15T05:17:09Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 0.0
+      n_graded: 4
+      speed_tokens_per_sec: 16.73
+      suite: "fizbench/long_context:think-on"
+      captured_at: '2026-12-15T05:17:09Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 48.25
+      suite: "fizbench/reasoning:think-on"
+      captured_at: '2026-12-15T05:17:09Z'
+      method: empirical_calibration
+    - model_id: qwen3.5-9b
+      quality: 1.0
+      n_graded: 4
+      speed_tokens_per_sec: 45.27
+      suite: "fizbench/tool_use:think-on"
+      captured_at: '2026-12-15T05:17:09Z'
+      method: empirical_calibration
+    surfaces:
+      agent.openai: qwen3.5-9b
+    reasoning_default: 'off'
   gemini-2.5-flash-lite:
     family: gemini
     display_name: Gemini 2.5 Flash-Lite

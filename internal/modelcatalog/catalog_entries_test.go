@@ -60,6 +60,76 @@ func TestEmbeddedManifest_GrokAndComposerPricingAndFastExclusions(t *testing.T) 
 	}
 }
 
+func TestEmbeddedManifest_QwenLocalCalibratedEntries(t *testing.T) {
+	cat, err := Default()
+	require.NoError(t, err)
+
+	cases := []struct {
+		id     string
+		power  int
+		suites map[string]float64 // suite key suffix -> expected quality
+	}{
+		{
+			id:    "qwen4-35b-a3b",
+			power: 6,
+			suites: map[string]float64{
+				"fizbench/coding:think-off":       0.4,
+				"fizbench/composite:think-off":    0.695,
+				"fizbench/long_context:think-off": 1.0,
+				"fizbench/reasoning:think-off":    0.8,
+				"fizbench/tool_use:think-off":     0.75,
+				"fizbench/coding:think-on":        0.6,
+				"fizbench/composite:think-on":     0.855,
+				"fizbench/long_context:think-on":  1.0,
+				"fizbench/reasoning:think-on":     0.9,
+				"fizbench/tool_use:think-on":      1.0,
+			},
+		},
+		{
+			id:    "qwen3.5-9b",
+			power: 6,
+			suites: map[string]float64{
+				"fizbench/coding:think-off":       0.9,
+				"fizbench/composite:think-off":    0.97,
+				"fizbench/long_context:think-off": 1.0,
+				"fizbench/reasoning:think-off":    1.0,
+				"fizbench/tool_use:think-off":     1.0,
+				"fizbench/coding:think-on":        0.333333,
+				"fizbench/composite:think-on":     0.65,
+				"fizbench/long_context:think-on":  0.0,
+				"fizbench/reasoning:think-on":     1.0,
+				"fizbench/tool_use:think-on":      1.0,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			entry, ok := cat.LookupModel(tc.id)
+			require.True(t, ok, "catalog must contain %s", tc.id)
+			assert.Equal(t, deploymentClassLocalFree, entry.DeploymentClass)
+			assert.Equal(t, tc.power, entry.Power)
+			assert.InDelta(t, 0.0, entry.CostInputPerM, 1e-9)
+			assert.InDelta(t, 0.0, entry.CostOutputPerM, 1e-9)
+			assert.Equal(t, "fizbench-calibrate/v1", entry.PowerProvenance.Method)
+			assert.Equal(t, "2026-12-15", entry.PowerProvenance.Recency)
+			assert.NotEmpty(t, entry.PowerProvenance.OverrideReason)
+			assert.Len(t, entry.Calibration, len(tc.suites))
+			bySuite := make(map[string]CalibrationRecord, len(entry.Calibration))
+			for _, rec := range entry.Calibration {
+				bySuite[rec.Suite] = rec
+			}
+			for suite, wantQuality := range tc.suites {
+				rec, ok := bySuite[suite]
+				require.True(t, ok, "%s must carry calibration for %s", tc.id, suite)
+				assert.InDelta(t, wantQuality, rec.Quality, 1e-6)
+				assert.Greater(t, rec.NGraded, 0)
+				assert.Equal(t, "empirical_calibration", rec.Method)
+			}
+		})
+	}
+}
+
 func TestEmbeddedManifest_GeminiNeonAndHydrogenUnknownPrices(t *testing.T) {
 	cat, err := Default()
 	require.NoError(t, err)
