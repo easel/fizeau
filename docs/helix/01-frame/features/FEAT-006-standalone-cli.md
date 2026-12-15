@@ -37,8 +37,9 @@ and gives operators inspection commands for providers, policies, routing,
 usage, logs, and replay.
 
 The CLI mirrors the v0.11 service contract. Routing intent is expressed with
-`--policy`, `--min-power`, and `--max-power`; hard overrides use `--model`,
-`--provider`, and `--harness`.
+`--policy`, `--min-power`, and `--max-power`; hard overrides use `--model` and
+`--provider`. The `--harness` flag and `fiz harnesses` were removed with the
+bundled CLI runners.
 
 ## Problem Statement
 
@@ -80,7 +81,7 @@ The CLI mirrors the v0.11 service contract. Routing intent is expressed with
 10. `--policy` selects a named v0.11 policy: `cheap`, `default`, `smart`, or
     `air-gapped`.
 11. Power flags are `--min-power` and `--max-power`.
-12. Hard pins are `--model`, `--provider`, and `--harness`.
+12. Hard pins are `--model` and `--provider`. `--harness` was removed.
 13. `--policy` and power flags are routing intent. Hard pins are override
     signals and narrow the candidate set before scoring.
 14. Removed flags fail as usage errors with migration guidance:
@@ -93,9 +94,8 @@ The CLI mirrors the v0.11 service contract. Routing intent is expressed with
 
 16. `fiz policies` lists canonical policies, power bounds, `allow_local`,
     `require[]`, and catalog metadata. `--json` emits stable keys.
-17. `fiz harnesses` lists native/subprocess harnesses, billing, availability,
-    account/quota status, reasoning/permission support, and capability matrix
-    data. `--json` emits stable keys.
+17. `fiz harnesses` was removed with the bundled CLI runners. Model inspection
+    uses `fiz models` and `fiz catalog models`.
 18. `fiz models` is the top-level model registry inspection command:
     - `fiz models [flags]` lists the assembled per-source cache snapshot with
       columns `PROVIDER MODEL FAMILY VERSION TIER POWER COST/M STATUS QUOTA AUTO`;
@@ -132,9 +132,9 @@ The CLI mirrors the v0.11 service contract. Routing intent is expressed with
 | AC-FEAT-006-01 | Prompt input resolves correctly from `run <prompt>`, `-p`, `@file`, stdin, and DDx prompt-envelope inputs, with malformed envelopes failing as usage/config errors. | `go test ./agentcli ./cmd/fiz ./...` |
 | AC-FEAT-006-02 | Success, agent failure, and usage/config failure produce deterministic stdout/stderr behavior, JSON output, and exit codes `0`, `1`, and `2`. | `go test ./agentcli ./cmd/fiz ./...` |
 | AC-FEAT-006-03 | Config precedence is built-in defaults < global config < project config < environment variables < CLI flags. | `go test ./internal/config ./agentcli ./cmd/fiz ./...` |
-| AC-FEAT-006-04 | `fiz policies` and `fiz harnesses` return table and JSON output from the public service facade. | `go test ./agentcli ./cmd/fiz -run 'Policies|Harnesses'` |
+| AC-FEAT-006-04 | `fiz policies` returns table and JSON output from the public service facade. `fiz harnesses` is not a command. | `go test ./agentcli ./cmd/fiz -run 'Policies'` |
 | AC-FEAT-006-05 | `--policy`, `--min-power`, and `--max-power` feed `ServiceExecuteRequest` and route-status JSON uses `policy` / `power_policy`. | `go test ./agentcli ./cmd/fiz -run 'Policy|Power|RouteStatus'` |
-| AC-FEAT-006-06 | `--profile`, the legacy model pin flag, and `--backend` are removed or rejected with clear migration guidance. The accepted root-level flag set is `--policy`, `--min-power`, `--max-power`, `--model`, `--provider`, `--harness`, `--preset`, `--system`, `--reasoning`, `--max-iter`, `--work-dir`, `--allow-deprecated-model`, `--list-models`, `--json`. | `go test ./agentcli ./cmd/fiz -run 'RejectsProfile|Backend|Preset|RootFlags'` |
+| AC-FEAT-006-06 | `--profile`, the legacy model pin flag, and `--backend` are removed or rejected with clear migration guidance. The accepted root-level flag set is `--policy`, `--min-power`, `--max-power`, `--model`, `--provider`, `--preset`, `--system`, `--reasoning`, `--max-iter`, `--work-dir`, `--allow-deprecated-model`, `--list-models`, `--json`. | `go test ./agentcli ./cmd/fiz -run 'RejectsProfile|Backend|Preset|RootFlags'` |
 | AC-FEAT-006-07 | `log`, `replay`, and `usage` operate against the effective session-log directory and consume public service projections. | `go test ./agentcli ./cmd/fiz ./...` |
 | AC-FEAT-006-08 | DDx harness mode returns structured JSON containing output, token usage, cost semantics, session identity, and routing evidence without scraping human output. | `go test ./agentcli ./cmd/fiz ./...` |
 

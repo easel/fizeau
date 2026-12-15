@@ -11,6 +11,11 @@ ddx:
 ---
 # Solution Design: SD-007 — Provider Import from Pi and OpenCode
 
+`fiz import`, including the pi and opencode subcommands, was removed. The
+`occompat` and `picompat` packages were removed with it. This design is
+historical and is not a current command. See
+[the native-only migration](../../../native-only-migration.md).
+
 ## Problem
 
 Users of pi and opencode have already configured their LLM providers — API

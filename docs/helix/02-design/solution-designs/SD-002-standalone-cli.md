@@ -35,7 +35,7 @@ boundary.
 | Output and exit behavior | text/JSON rendering, stderr progress, process-style status | `agentcli` + `cmd/fiz` |
 | Embedding | fresh unattached `*cobra.Command`, injected streams and identity | `agentcli.MountCLI` |
 | Configuration | config, environment, and flag inputs projected into service requests | `agentcli` |
-| Inventory and status | models, providers, policies, harnesses, route status | `agentcli` over CONTRACT-003 |
+| Inventory and status | models, providers, policies, route status | `agentcli` over CONTRACT-003 |
 | Session projections | log, replay, usage | `agentcli` over CONTRACT-003 |
 
 ## Public CLI Integration Surface
@@ -78,7 +78,6 @@ fiz -p "prompt"                 # compatibility path
 fiz models
 fiz providers
 fiz policies
-fiz harnesses
 fiz route-status
 fiz log [session-id]
 fiz replay <session-id>

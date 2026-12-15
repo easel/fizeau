@@ -15,7 +15,11 @@ ddx:
 
 | Date | Status | Deciders | Related | Confidence |
 |------|--------|----------|---------|------------|
-| 2026-04-20 | Accepted, amended | Fizeau maintainers | `ADR-002`, `ADR-004`, `SPIKE-001`, `CONTRACT-003` | Medium |
+| 2026-04-20 | Superseded | Fizeau maintainers | `ADR-002`, `ADR-004`, `SPIKE-001`, `CONTRACT-003` | Medium |
+
+The PTY screen model was removed with the bundled subprocess runners. This
+decision is superseded. See [the native-only migration](../../../native-only-migration.md).
+The text below is the historical decision.
 
 ## Context
 

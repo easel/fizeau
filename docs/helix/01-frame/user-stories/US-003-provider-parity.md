@@ -16,9 +16,9 @@ ddx:
 **Feature Requirements**: provider-neutral request, event, and usage contracts
 **PRD Requirements**: FR-3
 
-As a tool builder, I want the same execution request to work with local,
-cloud, or harness-backed inference, so that deployment choice does not fork my
-application or its observability.
+As a tool builder, I want the same execution request to work with local or
+cloud HTTP providers, so that deployment choice does not fork my application
+or its observability.
 
 ## Acceptance Criteria
 

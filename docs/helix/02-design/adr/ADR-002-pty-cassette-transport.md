@@ -17,7 +17,11 @@ ddx:
 
 | Date | Status | Deciders | Related | Confidence |
 |------|--------|----------|---------|------------|
-| 2026-04-20 | Accepted, amended | Fizeau maintainers | `CONTRACT-003`, harness capability matrix | Medium |
+| 2026-04-20 | Superseded | Fizeau maintainers | `CONTRACT-003`, harness capability matrix | Medium |
+
+The bundled subprocess runners and the PTY cassette transport were removed.
+This decision is superseded. See [the native-only migration](../../../native-only-migration.md).
+The text below is the historical decision.
 
 ## Context
 

@@ -41,10 +41,11 @@ changes are authorized. The cassette freshness test itself was removed.
 - Scope authority: [v0.15 release scope matrix](../01-frame/release-scope-matrix.md).
 - Release owner: tag creator. Rollback owner: repository maintainer on duty.
 
-This is the complete v0.15 core gate. Every live row maps to one or more
-canonical PRD requirements (FR-1 through FR-8), or is the minimum reliability
-condition for a supported execution path. A check not in this table does not
-block the tag.
+The table below is the historical v0.15 gate. It is not the current native
+release gate described above. Rows that require bundled CLI runners, PTY
+lifecycle tests, cassette freshness, or `fiz harnesses` do not block the
+current release. A check that is absent from both the current native gate and
+this historical table does not block the tag.
 
 ## v0.15 Core Gates
 
