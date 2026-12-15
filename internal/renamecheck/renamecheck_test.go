@@ -3,6 +3,7 @@ package renamecheck
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,6 +34,23 @@ func TestScanReportsForbiddenActiveHits(t *testing.T) {
 	if got := findSurface(findings, "internal/provider/provider.go", "root package agent"); got {
 		t.Fatalf("non-root package was reported as root package agent: %#v", findings)
 	}
+}
+
+func TestScanIgnoresAmbientGitDir(t *testing.T) {
+	gitDir, err := exec.Command("git", "rev-parse", "--absolute-git-dir").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse: %v", err)
+	}
+	t.Setenv("GIT_DIR", strings.TrimSpace(string(gitDir)))
+
+	root := t.TempDir()
+	writeFile(t, root, "agent.go", "package agent\n")
+
+	findings, err := Scan(Options{Root: root})
+	if err != nil {
+		t.Fatalf("Scan() error = %v", err)
+	}
+	assertFinding(t, findings, "agent.go", "root package agent")
 }
 
 func TestScanSkipsAllowlistedHistoricalAndExternalPaths(t *testing.T) {

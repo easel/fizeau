@@ -169,6 +169,9 @@ func Run(opts Options) ([]Finding, error) {
 
 func gitTrackedFiles(root string) ([]string, bool) {
 	cmd := exec.Command("git", "-C", root, "ls-files", "-z") // #nosec G204 -- root is the validated repo root
+	// Drop ambient git identity. A pre-push hook sets GIT_DIR to the repo
+	// being pushed, and `git -C` would otherwise list that repo instead of root.
+	cmd.Env = withoutAmbientGitDir(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, false
@@ -182,6 +185,17 @@ func gitTrackedFiles(root string) ([]string, bool) {
 		files = append(files, filepath.ToSlash(p))
 	}
 	return files, true
+}
+
+func withoutAmbientGitDir(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "GIT_DIR=") || strings.HasPrefix(entry, "GIT_WORK_TREE=") || strings.HasPrefix(entry, "GIT_INDEX_FILE=") {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
 }
 
 func shouldSkipPath(rel string) bool {

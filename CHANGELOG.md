@@ -29,6 +29,8 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
   Fast pin still resolves to that model.
 - Provider auto-selection skips Fast variants. A model is used only when it is
   configured explicitly.
+- `renamecheck` scans the directory it was given when `GIT_DIR` points at
+  another repository.
 
 ## [v0.17.5] — 2026-09-21
 
