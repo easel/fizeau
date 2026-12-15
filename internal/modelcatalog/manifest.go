@@ -22,6 +22,12 @@ const (
 //go:embed catalog/models.yaml
 var embeddedManifest []byte
 
+// EmbeddedManifest returns the embedded models.yaml bytes.
+// Callers must not modify the returned slice.
+func EmbeddedManifest() []byte {
+	return embeddedManifest
+}
+
 // LoadOptions configures how a catalog manifest is loaded.
 type LoadOptions struct {
 	ManifestPath    string

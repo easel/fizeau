@@ -33,7 +33,7 @@ func TestPrices_EmbeddedCatalog(t *testing.T) {
 		t.Fatalf("manifest_source = %q", parsed.ManifestSource)
 	}
 	opus := findPrice(t, parsed.Models, "claude-opus-4.7")
-	if opus.CostInputPerM != 15 || opus.CostOutputPerM != 75 {
+	if opus.CostInputPerM == nil || *opus.CostInputPerM != 15 || opus.CostOutputPerM == nil || *opus.CostOutputPerM != 75 {
 		t.Fatalf("opus price = %v/%v", opus.CostInputPerM, opus.CostOutputPerM)
 	}
 	if opus.Fast || opus.ExactPinOnly {
@@ -91,7 +91,7 @@ models:
 		t.Fatalf("models = %d", len(doc.Models))
 	}
 	row := doc.Models[0]
-	if row.ID != "example-model" || row.CostInputPerM != 1.25 || row.CostOutputPerM != 3.5 {
+	if row.ID != "example-model" || row.CostInputPerM == nil || *row.CostInputPerM != 1.25 || row.CostOutputPerM == nil || *row.CostOutputPerM != 3.5 {
 		t.Fatalf("row = %+v", row)
 	}
 	var provenance struct {
@@ -103,6 +103,115 @@ models:
 	}
 	if provenance.Method != "fixture" || provenance.Recency != "2026-04-10" {
 		t.Fatalf("provenance = %+v", provenance)
+	}
+}
+
+func TestPrices_OmitsAbsentPrices(t *testing.T) {
+	dir := t.TempDir()
+	manifestPath := filepath.Join(dir, "models.yaml")
+	body := []byte(`
+version: 5
+generated_at: 2026-04-10T00:00:00Z
+catalog_version: 2026-04-10.1
+policies:
+  default:
+    min_power: 7
+    max_power: 8
+models:
+  unpriced-model:
+    family: example
+    status: active
+    power: 8
+  free-model:
+    family: example
+    status: active
+    power: 8
+    cost_input_per_m: 0
+    cost_output_per_m: 0
+    cost_cache_read_per_m: 0
+    cost_cache_write_per_m: 0
+    cost_input_per_mtok: 9
+  aliased-model:
+    family: example
+    status: active
+    power: 8
+    cost_input_per_mtok: 1.25
+    cost_output_per_mtok: 3.5
+`)
+	if err := os.WriteFile(manifestPath, body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rows := priceJSONRows(t, manifestPath)
+	assertPricesOmitted(t, rows["unpriced-model"])
+	free := rows["free-model"]
+	for _, key := range priceKeys {
+		got, ok := free[key]
+		if !ok {
+			t.Fatalf("free %s omitted, want explicit 0", key)
+		}
+		if got != 0.0 {
+			t.Fatalf("free %s = %v, want 0", key, got)
+		}
+	}
+	aliased := rows["aliased-model"]
+	if aliased["cost_input_per_m"] != 1.25 || aliased["cost_output_per_m"] != 3.5 {
+		t.Fatalf("aliased prices = %v", aliased)
+	}
+	if _, ok := aliased["cost_cache_read_per_m"]; ok {
+		t.Fatalf("aliased cache read = %v, want omitted", aliased["cost_cache_read_per_m"])
+	}
+	if _, ok := aliased["cost_cache_write_per_m"]; ok {
+		t.Fatalf("aliased cache write = %v, want omitted", aliased["cost_cache_write_per_m"])
+	}
+
+	embedded := priceJSONRows(t, "")
+	assertPricesOmitted(t, embedded["gemini-4-neon"])
+	opus := embedded["claude-opus-4.7"]
+	if opus["cost_input_per_m"] != 15.0 || opus["cost_output_per_m"] != 75.0 {
+		t.Fatalf("opus prices = %v", opus)
+	}
+}
+
+func priceJSONRows(t *testing.T, manifestPath string) map[string]map[string]any {
+	t.Helper()
+	doc, err := loadPriceDocument(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := writePriceDocument(&buf, doc); err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Models []map[string]any `json:"models"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	rows := make(map[string]map[string]any, len(parsed.Models))
+	for _, row := range parsed.Models {
+		id, _ := row["id"].(string)
+		rows[id] = row
+	}
+	return rows
+}
+
+var priceKeys = []string{
+	"cost_input_per_m",
+	"cost_output_per_m",
+	"cost_cache_read_per_m",
+	"cost_cache_write_per_m",
+}
+
+func assertPricesOmitted(t *testing.T, row map[string]any) {
+	t.Helper()
+	if row == nil {
+		t.Fatal("missing price row")
+	}
+	for _, key := range priceKeys {
+		if value, ok := row[key]; ok {
+			t.Fatalf("%s = %v, want omitted", key, value)
+		}
 	}
 }
 
