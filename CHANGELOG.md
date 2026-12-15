@@ -34,6 +34,9 @@ Dates use the repo convention (`YYYY-MM-DD`); versions follow semver.
 - Provider-only routing honours a catalog `fast: true` flag even when the
   model id has no "fast" token. An explicit exact pin of that model is still
   allowed. Other exact-pin-only models stay reachable with a provider pin.
+- The CLI smart-route matcher no longer treats a Fast model id as a substring
+  match for a shorter name. An exact Fast pin, including a vendor-prefixed
+  discovery id, still matches.
 
 ## [v0.17.5] — 2026-09-21
 
