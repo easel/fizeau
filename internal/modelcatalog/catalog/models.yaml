@@ -421,7 +421,7 @@ models:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
       deployment_class: managed_cloud_frontier
-      override_reason: Premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
+      override_reason: Premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews; exact_pin_only to preserve existing auto-routing.
     # The 2026-12-20 rates exclude cache writes. From 2027-01-12, writes cost 1.25x the base input rate.
     cost_input_per_m: 3
     cost_output_per_m: 15
@@ -439,7 +439,7 @@ models:
       method: catalog_bootstrap_cost_recency
       recency: '2026-12-14'
       deployment_class: metered_cloud
-      override_reason: Cheap workhorse tier; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
+      override_reason: Cheap workhorse tier; exact_pin_only to preserve existing auto-routing.
     # The 2026-12-20 rates exclude cache writes. From 2027-01-12, writes cost 1.25x the base input rate.
     cost_input_per_m: 1.5
     cost_output_per_m: 7.5
