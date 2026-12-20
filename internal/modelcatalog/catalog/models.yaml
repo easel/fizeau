@@ -1,6 +1,6 @@
 version: 5
-generated_at: '2026-12-14T00:00:00Z'
-catalog_version: 2026-12-14.1
+generated_at: '2026-12-20T00:00:00Z'
+catalog_version: 2026-12-20.1
 sampling_profiles:
   code:
     temperature: 0.6
@@ -409,7 +409,6 @@ models:
     cost_cache_read_per_m: 0.5
     benchmark_as_of: '2026-12-14'
   # Gemini 4 Neon: premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews.
-  # List price: unknown (not found in Fizeau repo or docs; omitted rather than guessed).
   gemini-4-neon:
     family: gemini
     display_name: Gemini 4 Neon
@@ -423,8 +422,11 @@ models:
       recency: '2026-12-14'
       deployment_class: managed_cloud_frontier
       override_reason: Premium tier (like Sonnet or Opus) for planning, orchestration, hard steps, and reviews; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
+    # The 2026-12-20 rates exclude cache writes. From 2027-01-12, writes cost 1.25x the base input rate.
+    cost_input_per_m: 3
+    cost_output_per_m: 15
+    cost_cache_read_per_m: 0.15
   # Gemini 4 Hydrogen: cheap workhorse tier.
-  # List price: unknown (not found in Fizeau repo or docs; omitted rather than guessed).
   gemini-4-hydrogen:
     family: gemini
     display_name: Gemini 4 Hydrogen
@@ -438,6 +440,10 @@ models:
       recency: '2026-12-14'
       deployment_class: metered_cloud
       override_reason: Cheap workhorse tier; list price unknown (omitted) and exact_pin_only to preserve existing auto-routing.
+    # The 2026-12-20 rates exclude cache writes. From 2027-01-12, writes cost 1.25x the base input rate.
+    cost_input_per_m: 1.5
+    cost_output_per_m: 7.5
+    cost_cache_read_per_m: 0.075
   gemini-2.5-flash:
     family: gemini
     display_name: Gemini 2.5 Flash
