@@ -7,7 +7,56 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/easel/fizeau/catalog"
+	"github.com/stretchr/testify/require"
 )
+
+func TestBuildAppliesFizbenchJSONPatch(t *testing.T) {
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "manifest.yaml")
+	patch := filepath.Join(dir, "patch.json")
+	output := filepath.Join(dir, "bundle")
+	require.NoError(t, os.WriteFile(manifest, []byte(`version: 5
+catalog_version: test
+policies:
+  default: {min_power: 1, max_power: 10}
+models:
+  test-model: {power: 5, cost_input_per_m: 0}
+`), 0o600))
+	require.NoError(t, os.WriteFile(patch, []byte(`{
+		"manifest_version": 5,
+		"catalog_version": "2026-01-02",
+		"patches": [{
+			"model": "test-model",
+			"power": 7,
+			"power_provenance": {
+				"method": "fizbench-calibrate/v1",
+				"benchmarks": {
+					"agent_loop": 80, "coding": 75, "long_context": 80,
+					"math": 85, "reasoning": 90, "tool_use": 80
+				},
+				"recency": "2026-01-02",
+				"deployment_class": "hosted",
+				"cost_input_per_m": null,
+				"cost_output_per_m": null,
+				"override_reason": null
+			},
+			"benchmark_as_of": "2026-01-02"
+		}]
+	}`), 0o600))
+	require.Zero(t, run([]string{"--manifest", manifest, "--calibration-patch", patch, "--out", output}))
+	for _, channel := range []string{"stable", filepath.Join("versions", "test")} {
+		cat, err := catalog.Load(catalog.LoadOptions{
+			ManifestPath: filepath.Join(output, channel, "models.yaml"), RequireExternal: true,
+		})
+		require.NoError(t, err)
+		row, ok := cat.LookupModel("test-model")
+		require.True(t, ok)
+		require.Equal(t, 7, row.Power)
+		require.Equal(t, "fizbench-calibrate/v1", row.PowerProvenance.Method)
+	}
+}
 
 func TestPrices_EmbeddedCatalog(t *testing.T) {
 	var buf bytes.Buffer
