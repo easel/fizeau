@@ -32,7 +32,10 @@ models:
 			"power": 7,
 			"power_provenance": {
 				"method": "fizbench-calibrate/v1",
-				"benchmarks": {"coding": 75},
+				"benchmarks": {
+					"agent_loop": 80, "coding": 75, "long_context": 80,
+					"math": 85, "reasoning": 90, "tool_use": 80
+				},
 				"recency": "2026-01-02",
 				"deployment_class": "hosted",
 				"cost_input_per_m": null,
