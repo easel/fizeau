@@ -75,7 +75,7 @@ func TestPrices_EmbeddedCatalog(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &parsed); err != nil {
 		t.Fatal(err)
 	}
-	if parsed.CatalogVersion != "2026-12-14.1" {
+	if parsed.CatalogVersion != "2026-12-20.1" {
 		t.Fatalf("catalog_version = %q", parsed.CatalogVersion)
 	}
 	if parsed.ManifestSource != "embedded" {
@@ -214,7 +214,13 @@ models:
 	}
 
 	embedded := priceJSONRows(t, "")
-	assertPricesOmitted(t, embedded["gemini-4-neon"])
+	neon := embedded["gemini-4-neon"]
+	if neon["cost_input_per_m"] != 3.0 || neon["cost_output_per_m"] != 15.0 || neon["cost_cache_read_per_m"] != 0.15 {
+		t.Fatalf("neon prices = %v", neon)
+	}
+	if _, ok := neon["cost_cache_write_per_m"]; ok {
+		t.Fatalf("neon cache write = %v, want omitted", neon["cost_cache_write_per_m"])
+	}
 	opus := embedded["claude-opus-4.7"]
 	if opus["cost_input_per_m"] != 15.0 || opus["cost_output_per_m"] != 75.0 {
 		t.Fatalf("opus prices = %v", opus)

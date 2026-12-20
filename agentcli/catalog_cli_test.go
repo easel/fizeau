@@ -523,7 +523,7 @@ func TestCLI_CatalogShow_EmbeddedFallback(t *testing.T) {
 	require.NoError(t, err, string(out))
 	output := string(out)
 	assert.Contains(t, output, "source: embedded")
-	assert.Contains(t, output, "catalog_version: 2026-12-14.1")
+	assert.Contains(t, output, "catalog_version: 2026-12-20.1")
 	assert.Contains(t, output, "smart:")
 	assert.Contains(t, output, "default:")
 	assert.Contains(t, output, "cheap:")

@@ -130,7 +130,7 @@ func TestEmbeddedManifest_QwenLocalCalibratedEntries(t *testing.T) {
 	}
 }
 
-func TestEmbeddedManifest_GeminiNeonAndHydrogenUnknownPrices(t *testing.T) {
+func TestEmbeddedManifest_GeminiNeonAndHydrogenPrices(t *testing.T) {
 	cat, err := Default()
 	require.NoError(t, err)
 
@@ -142,16 +142,22 @@ func TestEmbeddedManifest_GeminiNeonAndHydrogenUnknownPrices(t *testing.T) {
 	require.True(t, ok, "catalog must contain gemini-4-hydrogen")
 
 	assert.Greater(t, neon.Power, hydrogen.Power, "Gemini 4 Neon is the premium tier above Gemini 4 Hydrogen")
-	for id, entry := range map[string]ModelEntry{
-		"gemini-4-neon":     neon,
-		"gemini-4-hydrogen": hydrogen,
+	for _, tt := range []struct {
+		id                  string
+		entry               ModelEntry
+		input, output, read float64
+	}{
+		{"gemini-4-neon", neon, 3.0, 15.0, 0.15},
+		{"gemini-4-hydrogen", hydrogen, 1.5, 7.5, 0.075},
 	} {
-		assert.Equal(t, 0.0, entry.CostInputPerM, "%s price should be unknown (0)", id)
-		assert.Equal(t, 0.0, entry.CostCacheReadPerM, "%s cache read price should be unknown (0)", id)
-		assert.Equal(t, 0.0, entry.CostOutputPerM, "%s output price should be unknown (0)", id)
-		assert.True(t, entry.ExactPinOnly, "%s must remain exact_pin_only", id)
-		assert.False(t, entry.AutoRoutable(), "%s must not be auto-routable", id)
-		_, inPricing := pricing[id]
-		assert.False(t, inPricing, "%s with unknown price must not appear in PricingFor()", id)
+		t.Run(tt.id, func(t *testing.T) {
+			assert.Equal(t, tt.input, tt.entry.CostInputPerM)
+			assert.Equal(t, tt.output, tt.entry.CostOutputPerM)
+			assert.Equal(t, tt.read, tt.entry.CostCacheReadPerM)
+			assert.Zero(t, tt.entry.CostCacheWritePerM)
+			assert.True(t, tt.entry.ExactPinOnly)
+			assert.False(t, tt.entry.AutoRoutable())
+			assert.Contains(t, pricing, tt.id)
+		})
 	}
 }

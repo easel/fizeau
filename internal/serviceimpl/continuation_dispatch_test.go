@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	agentcore "github.com/easel/fizeau/internal/core"
 	"github.com/easel/fizeau/internal/harnesses"
@@ -561,37 +561,45 @@ func TestExecuteCoordinatorRunPreparedContinuationTerminalizesStartAndNilStream(
 }
 
 func TestExecuteCoordinatorRunPreparedContinuationWaitsForLifecycleCleanup(t *testing.T) {
-	root := t.TempDir()
-	store, err := NewContinuationLocatorStore(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	route := harnesses.RouteRunnerKey{Harness: "claude-tui", Provider: "anthropic", Model: "claude-sonnet-5"}
-	childID := "prepared-cleanup"
-	req := continuationCoordinatorRequest(childID, route, store)
-	stateDir, err := processlifecycle.StateDirectory(req.LifecycleBaseDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := processlifecycle.NewFileRegistry(stateDir)
-	record := cleanupTestRecord(childID, processlifecycle.StateOwned)
-	if err := registry.Create(context.Background(), record); err != nil {
-		t.Fatal(err)
-	}
-	child := &continuationTestChild{}
-	prepared := &coordinatorPreparedContinuation{child: child}
-	go func() {
-		time.Sleep(20 * time.Millisecond)
-		if err := registry.Delete(context.Background(), record.RecordID, record.Revision); err != nil {
-			t.Errorf("release prepared-continuation lifecycle record: %v", err)
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		store, err := NewContinuationLocatorStore(root)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}()
-	events := readAllContinuationEvents((ExecuteCoordinator{}).RunPreparedContinuation(context.Background(), req, child, prepared, continuationCoordinatorPorts(root, childID, route)))
-	if len(events) == 0 {
-		t.Fatal("prepared continuation emitted no terminal")
-	}
-	var final harnesses.FinalData
-	if err := json.Unmarshal(events[len(events)-1].Data, &final); err != nil || final.Status != "success" {
-		t.Fatalf("terminal after cleanup = %#v, %v", final, err)
-	}
+		route := harnesses.RouteRunnerKey{Harness: "claude-tui", Provider: "anthropic", Model: "claude-sonnet-5"}
+		childID := "prepared-cleanup"
+		req := continuationCoordinatorRequest(childID, route, store)
+		stateDir, err := processlifecycle.StateDirectory(req.LifecycleBaseDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		registry := processlifecycle.NewFileRegistry(stateDir)
+		record := cleanupTestRecord(childID, processlifecycle.StateOwned)
+		ctx := context.Background()
+		if err := registry.Create(ctx, record); err != nil {
+			t.Fatal(err)
+		}
+		child := &continuationTestChild{}
+		prepared := &coordinatorPreparedContinuation{child: child}
+		stream := (ExecuteCoordinator{}).RunPreparedContinuation(ctx, req, child, prepared, continuationCoordinatorPorts(root, childID, route))
+
+		synctest.Wait()
+		for range len(stream) {
+			if event := <-stream; event.Type == harnesses.EventTypeFinal {
+				t.Fatalf("terminal emitted before lifecycle cleanup: %s", event.Data)
+			}
+		}
+		if err := registry.Delete(ctx, record.RecordID, record.Revision); err != nil {
+			t.Fatalf("release prepared-continuation lifecycle record: %v", err)
+		}
+		events := readAllContinuationEvents(stream)
+		if len(events) == 0 || events[len(events)-1].Type != harnesses.EventTypeFinal {
+			t.Fatalf("prepared continuation emitted no terminal: %#v", events)
+		}
+		var final harnesses.FinalData
+		if err := json.Unmarshal(events[len(events)-1].Data, &final); err != nil || final.Status != "success" {
+			t.Fatalf("terminal after cleanup = %#v, %v", final, err)
+		}
+	})
 }

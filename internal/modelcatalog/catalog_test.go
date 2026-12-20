@@ -134,14 +134,14 @@ func TestDefault_LoadsEmbeddedManifest(t *testing.T) {
 	assert.Equal(t, reasoning.ReasoningHigh, resolved.SurfacePolicy.ReasoningDefault)
 	assert.Equal(t, "embedded", resolved.ManifestSource)
 	assert.Equal(t, 5, resolved.ManifestVersion)
-	assert.Equal(t, "2026-12-14.1", resolved.CatalogVersion)
+	assert.Equal(t, "2026-12-20.1", resolved.CatalogVersion)
 }
 
 func TestEmbeddedCatalogParses(t *testing.T) {
 	catalog, err := Default()
 	require.NoError(t, err)
 	assert.Equal(t, 5, catalog.Metadata().ManifestVersion)
-	assert.Equal(t, "2026-12-14.1", catalog.Metadata().CatalogVersion)
+	assert.Equal(t, "2026-12-20.1", catalog.Metadata().CatalogVersion)
 }
 
 func TestCatalogPolicyAndPolicies(t *testing.T) {
