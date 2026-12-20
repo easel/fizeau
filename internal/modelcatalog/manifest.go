@@ -188,6 +188,11 @@ func loadManifest(data []byte, source string) (*Catalog, error) {
 	}, nil
 }
 
+// LoadBytes validates a catalog manifest already read by the caller.
+func LoadBytes(data []byte, source string) (*Catalog, error) {
+	return loadManifest(data, source)
+}
+
 func validateManifest(m manifest) error {
 	if m.Version != maxSchemaVersion {
 		return fmt.Errorf("manifest schema v%d required (got v%d); see ADR-009 for v0.11 schema redesign", maxSchemaVersion, m.Version)

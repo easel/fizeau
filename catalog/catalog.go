@@ -21,6 +21,7 @@ type ConcreteModelRequest = modelcatalog.ConcreteModelRequest
 type ConcreteModelResult = modelcatalog.ConcreteModelResult
 type FastModelRejectedError = modelcatalog.FastModelRejectedError
 type CalibrationRecord = modelcatalog.CalibrationRecord
+type CalibrationTelemetry = modelcatalog.CalibrationTelemetry
 type PricingTable = tokenpricing.PricingTable
 type ModelPricing = tokenpricing.ModelPricing
 

@@ -35,6 +35,9 @@ type BuildOptions struct {
 	PublishedAt     time.Time
 	MinAgentVersion string
 	Notes           string
+
+	// CalibrationPatchPath is an optional fizbench --output JSON or YAML file.
+	CalibrationPatchPath string
 }
 
 // Build validates a manifest and writes the stable plus versioned published bundle layout.
@@ -60,10 +63,17 @@ func Build(opts BuildOptions) (Index, error) {
 			return Index{}, err
 		}
 	}
-	catalog, err := modelcatalog.Load(modelcatalog.LoadOptions{
-		ManifestPath:    opts.ManifestPath,
-		RequireExternal: true,
-	})
+	if opts.CalibrationPatchPath != "" {
+		patch, err := os.ReadFile(opts.CalibrationPatchPath)
+		if err != nil {
+			return Index{}, fmt.Errorf("catalogdist: read calibration patch: %w", err)
+		}
+		data, err = modelcatalog.ApplyCalibrationPatch(data, patch)
+		if err != nil {
+			return Index{}, err
+		}
+	}
+	catalog, err := modelcatalog.LoadBytes(data, opts.ManifestPath)
 	if err != nil {
 		return Index{}, err
 	}

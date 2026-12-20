@@ -187,6 +187,7 @@ func runBuild(args []string) int {
 	fs.SetOutput(os.Stderr)
 
 	manifestPath := fs.String("manifest", "", "Path to catalog models.yaml")
+	calibrationPatchPath := fs.String("calibration-patch", "", "Path to a measured fizbench calibration patch (JSON or YAML)")
 	outDir := fs.String("out", "", "Output directory")
 	channel := fs.String("channel", "stable", "Channel name")
 	publishedAt := fs.String("published-at", "", "RFC3339 published timestamp (defaults to now)")
@@ -208,12 +209,13 @@ func runBuild(args []string) int {
 	}
 
 	index, err := catalogdist.Build(catalogdist.BuildOptions{
-		ManifestPath:    *manifestPath,
-		OutputDir:       *outDir,
-		Channel:         *channel,
-		PublishedAt:     ts,
-		MinAgentVersion: *minAgentVersion,
-		Notes:           *notes,
+		CalibrationPatchPath: *calibrationPatchPath,
+		ManifestPath:         *manifestPath,
+		OutputDir:            *outDir,
+		Channel:              *channel,
+		PublishedAt:          ts,
+		MinAgentVersion:      *minAgentVersion,
+		Notes:                *notes,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
