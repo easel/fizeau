@@ -328,8 +328,8 @@ func TestSubscriptionHarnessTierModelsPreservesOrderingAndBilling(t *testing.T) 
 	if haiku.Model.EffectiveCost != 1.25 || haiku.Model.EffectiveCostSource != "subscription_shadow" {
 		t.Fatalf("haiku effective cost = %v/%q, want 1.25/subscription_shadow", haiku.Model.EffectiveCost, haiku.Model.EffectiveCostSource)
 	}
-	if haiku.Model.Power != 7 || haiku.Model.AutoRoutable || !haiku.Model.ExactPinOnly {
-		t.Fatalf("haiku eligibility = power:%d auto:%v exact:%v, want 7/false/true", haiku.Model.Power, haiku.Model.AutoRoutable, haiku.Model.ExactPinOnly)
+	if haiku.Model.Power != 8 || haiku.Model.AutoRoutable || !haiku.Model.ExactPinOnly {
+		t.Fatalf("haiku eligibility = power:%d auto:%v exact:%v, want 8/false/true", haiku.Model.Power, haiku.Model.AutoRoutable, haiku.Model.ExactPinOnly)
 	}
 
 	unknown := rows[2]
