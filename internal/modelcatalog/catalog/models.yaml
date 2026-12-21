@@ -478,26 +478,32 @@ models:
     status: active
     provider_system: anthropic
     deployment_class: metered_cloud
-    power: 7
+    power: 8
     # FEAT-004 tier policy: low tier (haiku/nano) is pin-only, never auto-routed.
     # Auto-routing starts at the MIDDLE tier (sonnet/gpt-5.4-mini); a weak
     # subscription tier wastes flat throughput on give-ups. Cheap work -> local.
     exact_pin_only: true
     power_provenance:
-      method: catalog_bootstrap_cost_recency
+      method: fizbench-calibrate/v1
       benchmarks:
-        swe_bench_verified: 73.3
-      recency: '2026-04-12'
+        agent_loop: 72.7
+        coding: 93.8
+        long_context: 100.0
+        math: 94.0
+        reasoning: 82.6
+        tool_use: 85.7
+      recency: '2026-12-21'
       cost_input_per_m: 0.8
       cost_output_per_m: 4.0
       deployment_class: metered_cloud
+      override_reason: "One run, think-off requested, served through OpenRouter pinned to Anthropic; prompts capped at 100k tokens, so long_context covers 4 cases."
     cost_input_per_m: 0.8
     cost_output_per_m: 4.0
     cost_cache_read_per_m: 0.08
     cost_cache_write_per_m: 1.0
     context_window: 200000
     swe_bench_verified: 73.3
-    benchmark_as_of: '2026-04-12'
+    benchmark_as_of: '2026-12-21'
     openrouter_id: anthropic/claude-haiku-4.5
     reasoning_levels:
     - 'off'
@@ -510,6 +516,49 @@ models:
       agent.anthropic: haiku-5.5
       claude-code: haiku-5.5
     reasoning_default: medium
+    calibration:
+    - model_id: claude-haiku-5.5
+      quality: 0.727273
+      n_graded: 11
+      suite: "fizbench/agent_loop:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 0.9375
+      n_graded: 16
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 0.841302
+      n_graded: 230
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 1.0
+      n_graded: 4
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 0.94
+      n_graded: 100
+      suite: "fizbench/math:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 0.826087
+      n_graded: 92
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: claude-haiku-5.5
+      quality: 0.857143
+      n_graded: 7
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
   lucebox-dflash:
     family: qwen
     display_name: Lucebox DFlash (Qwen3.5/3.6 27B speculative)
@@ -905,6 +954,237 @@ models:
       agent.anthropic: claude-3-7-sonnet-20250219
       claude-code: claude-3-7-sonnet-20250219
     reasoning_default: medium
+  deepseek-v4.1-flash:
+    family: deepseek
+    display_name: DeepSeek V4.1 Flash
+    status: active
+    provider_system: openai
+    deployment_class: metered_cloud
+    power: 6
+    # Calibrated anchor: pin-only until an owner decides it may be auto-routed.
+    exact_pin_only: true
+    power_provenance:
+      method: fizbench-calibrate/v1
+      benchmarks:
+        agent_loop: 45.5
+        coding: 93.8
+        long_context: 100.0
+        math: 91.0
+        reasoning: 92.4
+        tool_use: 85.7
+      recency: '2026-12-21'
+      deployment_class: metered_cloud
+      override_reason: "weak core axis guard (agent_loop 45.4% < 60%) caps power at 6. One run, think-off requested, served through OpenRouter pinned to Fireworks. Measured on the 1214 release; agent_loop output capped at 8192 tokens per request, never reached."
+    context_window: 1048576
+    benchmark_as_of: '2026-12-21'
+    openrouter_id: deepseek/deepseek-v4.1-flash-1214
+    reasoning_levels:
+    - 'off'
+    - low
+    - high
+    - max
+    reasoning_control: tunable
+    reasoning_wire: effort
+    surfaces:
+      agent.openai: deepseek/deepseek-v4.1-flash-1214
+    reasoning_default: high
+    calibration:
+    - model_id: deepseek-v4.1-flash
+      quality: 0.454545
+      n_graded: 11
+      suite: "fizbench/agent_loop:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 0.9375
+      n_graded: 16
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 0.759199
+      n_graded: 232
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 1.0
+      n_graded: 6
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 0.91
+      n_graded: 100
+      suite: "fizbench/math:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 0.923913
+      n_graded: 92
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: deepseek-v4.1-flash
+      quality: 0.857143
+      n_graded: 7
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+  glm-5.3-flash:
+    family: glm
+    display_name: GLM-5.3-Flash
+    status: active
+    provider_system: openai
+    deployment_class: metered_cloud
+    power: 6
+    # Calibrated anchor: pin-only until an owner decides it may be auto-routed.
+    exact_pin_only: true
+    power_provenance:
+      method: fizbench-calibrate/v1
+      benchmarks:
+        agent_loop: 54.5
+        coding: 93.8
+        long_context: 100.0
+        math: 92.0
+        reasoning: 70.7
+        tool_use: 85.7
+      recency: '2026-12-21'
+      deployment_class: metered_cloud
+      override_reason: "weak core axis guard (agent_loop 54.5% < 60%) caps power at 6. One run, think-off requested, served through OpenRouter pinned to Fireworks, which requires reasoning. agent_loop output capped at 32768 tokens per request."
+    context_window: 1048576
+    benchmark_as_of: '2026-12-21'
+    openrouter_id: z-ai/glm-5.3-flash
+    reasoning_levels:
+    - low
+    - high
+    - max
+    reasoning_control: tunable
+    reasoning_wire: effort
+    surfaces:
+      agent.openai: z-ai/glm-5.3-flash
+    reasoning_default: max
+    calibration:
+    - model_id: glm-5.3-flash
+      quality: 0.545455
+      n_graded: 11
+      suite: "fizbench/agent_loop:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 0.9375
+      n_graded: 16
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 0.760169
+      n_graded: 232
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 1.0
+      n_graded: 6
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 0.92
+      n_graded: 100
+      suite: "fizbench/math:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 0.706522
+      n_graded: 92
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: glm-5.3-flash
+      quality: 0.857143
+      n_graded: 7
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+  minimax-m4:
+    family: minimax
+    display_name: MiniMax M4
+    status: active
+    provider_system: openai
+    deployment_class: metered_cloud
+    power: 9
+    # Calibrated anchor: pin-only until an owner decides it may be auto-routed.
+    exact_pin_only: true
+    power_provenance:
+      method: fizbench-calibrate/v1
+      benchmarks:
+        agent_loop: 90.9
+        coding: 75.0
+        long_context: 100.0
+        math: 89.0
+        reasoning: 87.0
+        tool_use: 100.0
+      recency: '2026-12-21'
+      deployment_class: metered_cloud
+      override_reason: "One run, think-off requested, served through OpenRouter pinned to MiniMax, which requires reasoning. agent_loop output capped at 32768 tokens per request."
+    context_window: 1048576
+    benchmark_as_of: '2026-12-21'
+    openrouter_id: minimax/minimax-m4
+    reasoning_levels:
+    - low
+    - medium
+    - high
+    - xhigh
+    - max
+    reasoning_control: tunable
+    reasoning_wire: effort
+    surfaces:
+      agent.openai: minimax/minimax-m4
+    reasoning_default: max
+    calibration:
+    - model_id: minimax-m4
+      quality: 0.909091
+      n_graded: 11
+      suite: "fizbench/agent_loop:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 0.75
+      n_graded: 16
+      suite: "fizbench/coding:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 0.897912
+      n_graded: 232
+      suite: "fizbench/composite:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 1.0
+      n_graded: 6
+      suite: "fizbench/long_context:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 0.89
+      n_graded: 100
+      suite: "fizbench/math:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 0.869565
+      n_graded: 92
+      suite: "fizbench/reasoning:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
+    - model_id: minimax-m4
+      quality: 1.0
+      n_graded: 7
+      suite: "fizbench/tool_use:think-off"
+      captured_at: '2026-12-21T21:30:28Z'
+      method: empirical_calibration
 policies:
   air-gapped:
     min_power: 5
